@@ -1,37 +1,29 @@
-# Goal Rush and Banana Storm
+# Keystone: an architecture adventure
+
+A 3D exploration game that teaches software architecture to people who know infrastructure inside out but have never really coded. It follows the chapter order of *Fundamentals of Software Architecture* (2nd edition, Mark Richards and Neal Ford). It is an independent learning project, not affiliated with the authors or publisher.
 
 Play it: https://infinitybiscuit.github.io/softarch-game/
 
-New on top of the starter: rare golden balls and bananas (worth 5), a shield bubble that blocks one hit, levels every 10 points, and a referee whistle or Kong roar when you level up.
+## What's in this stage
 
-A "catch and dodge" game with two themes to start from:
+- **The Old Data Centre (hub) and the Prologue, Chapter 1.** Two keystones for the two laws: everything is a trade-off, and why is more important than how.
+- **Cable Caverns, Chapter 3: Modularity.** Platforms are modules and cables are dependencies. Land on one and everything wired to it sways. There are three keystones:
+  - **Cohesion:** sort the "Utils" pile into rooms.
+  - **Coupling:** use the patch panel to cut accidental cables and socket the real ones until the change cost is low enough to open the exit.
+  - **Connascence:** fix two lifts that share one magic number.
 
-- ⚽ **Red Devils Goal Rush** (Manchester United): catch the footballs, dodge the yellow cards.
-- 🦍 **Kong's Banana Storm** (King Kong): grab the bananas, dodge the boulders.
+## Controls
 
-Press **🎨 Theme** on the title screen to switch.
+| Action | Keyboard and mouse | Touch |
+| --- | --- | --- |
+| Move | WASD or arrow keys | Left joystick |
+| Look | Drag the mouse, scroll to zoom | Drag anywhere |
+| Jump | Space | Jump |
+| Use, talk, pick up | E | Use |
+| Lens (show hidden structure) | Q | Lens |
+| Socket / splice a cable | F / X | Socket / Splice |
 
-## Start here
-
-1. Open this folder in Claude (the **Code** tab in the Claude desktop app).
-2. Say: **"Let's start my game journey!"**
-3. Claude will guide you one mission at a time, from changing your first number to putting your game online.
-
-## Handy things to say
-
-| Say | What happens |
-|-----|--------------|
-| "Show me the game" | Claude runs it and shows you |
-| "What's next?" | Your next mission |
-| "Make the player faster" / "It's too hard" | Claude changes it and shows you which number changed |
-| "Draw a gorilla in a crown" | New pixel art |
-| "Add a whistle sound" | New sound effect |
-| "Explain that" | Claude explains it in simple words |
-| "Save my work" | Saves a checkpoint to GitHub |
-| "Publish it" / "What's my link?" | Puts the game online |
-| "Undo that" | Goes back to the last version that worked |
-
-## Run it yourself
+## Run it locally
 
 ```bash
 python3 -m http.server 8000 --directory web
@@ -39,8 +31,8 @@ python3 -m http.server 8000 --directory web
 
 Then open http://localhost:8000.
 
-## Where things live
+## How it's built
 
-- `web/js/game.js`: the rules, with **numbers to experiment with** at the top
-- `web/js/themes.js`: the two themes (names, colours, characters, backgrounds)
-- `web/js/audio.js`: sound effects and music
+There's no build step. It's plain JavaScript modules, plus [three.js](https://threejs.org) r186, which is in `web/vendor/` under its MIT licence. Pushing to `main` publishes the `web/` folder to GitHub Pages.
+
+The game design doc covers the full plan: all 27 chapters as worlds across three acts.

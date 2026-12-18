@@ -1,46 +1,76 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#1b2340">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="My First Game">
-  <title>Goal Rush and Banana Storm</title>
-  <meta name="claude:search" content="A pixel-art catch and dodge arcade game for phones and computers. Move left and right to catch falling footballs or bananas, grab rare golden ones for 5 points and shield bubbles that block a hit, and dodge yellow cards or volcano boulders. Every 10 points you level up and things fall faster. Two themes: a red football stadium and a jungle volcano at sunset.">
+  <title>Keystone: an architecture adventure</title>
+  <meta name="claude:search" content="A 3D exploration game that teaches software architecture to infrastructure people, following Fundamentals of Software Architecture. Run and jump around an old data centre hub and the Cable Caverns, where platforms wired together sway when you land on them. Splice and socket cables at a patch panel, sort crates into cohesive rooms and fix lockstep lifts to earn keystones. Low-poly, glowing cables, dark cave and server-hall atmosphere.">
+  <meta name="theme-color" content="#0b1016">
   <link rel="icon" href="icon.svg">
   <link rel="stylesheet" href="style.css">
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 </head>
 <body>
-  <canvas id="game" aria-label="Game screen"></canvas>
+  <div id="view"></div>
+  <div id="labels"></div>
 
-  <!-- Menus sit over the canvas. Only one is shown at a time. -->
-  <div id="screen-title" class="screen">
-    <h1 id="title-name">My First Game</h1>
-    <p class="tagline" id="title-tagline"></p>
-    <button class="btn" id="btn-play">▶ Play</button>
-    <button class="btn small" id="btn-theme">🎨 Theme</button>
-    <button class="btn small" id="btn-sound">🔊 Sound on</button>
-    <p class="hint" id="title-hint">Arrow keys or drag to move</p>
-    <p class="best" id="title-best"></p>
+  <!-- Heads-up display: keystones and the RPG stats -->
+  <div id="hud" class="hidden">
+    <div class="hud-row"><span class="ks">◆</span> <b id="hud-keys">0</b> keystones</div>
+    <div class="hud-row">Tech debt <b id="hud-debt">0</b></div>
+    <div class="hud-row" id="hud-cost-row">Change cost <b id="hud-cost">–</b></div>
+    <div class="hud-row" id="hud-blast-row">Blast radius <b id="hud-blast">–</b></div>
+    <div class="hud-row lens-ind" id="hud-lens">Lens off (Q)</div>
+  </div>
+  <div id="where" class="hidden"></div>
+  <div id="prompt" class="hidden"></div>
+  <div id="toasts"></div>
+
+  <div id="dialog" class="hidden">
+    <div id="dlg-who"></div>
+    <div id="dlg-text"></div>
+    <div id="dlg-choices"></div>
+    <div id="dlg-next">E / Space / tap to continue</div>
   </div>
 
-  <div id="screen-pause" class="screen hidden">
-    <h2>Paused</h2>
-    <button class="btn" id="btn-resume">▶ Resume</button>
-    <button class="btn small" id="btn-quit">Quit to title</button>
+  <div id="card" class="hidden">
+    <div class="card-inner">
+      <div id="card-tag"></div>
+      <h2 id="card-title"></h2>
+      <p id="card-body"></p>
+      <p id="card-twin"></p>
+      <details id="card-code-wrap"><summary>Look inside: what it looks like in code</summary><pre id="card-code"></pre><p id="card-code-note"></p></details>
+      <button id="card-ok" class="btn">Carry on</button>
+    </div>
   </div>
 
-  <div id="screen-over" class="screen hidden">
-    <h2 id="over-title">Game over</h2>
-    <p class="score" id="over-score"></p>
-    <button class="btn" id="btn-again">↻ Play again</button>
-    <button class="btn small" id="btn-menu">Back to title</button>
+  <div id="title" class="screen">
+    <div class="title-inner">
+      <p class="eyebrow">Stage 1 preview · Prologue and Chapter 3</p>
+      <h1>Keystone</h1>
+      <p class="tag">You've inherited an old data centre and the creaking software it runs. Learn to think like a software architect, one keystone at a time.</p>
+      <button id="btn-play" class="btn">Play</button>
+      <button id="btn-reset" class="btn small">Start over</button>
+      <div class="controls">
+        <div><b>WASD / arrows</b> move</div><div><b>Space</b> jump</div>
+        <div><b>Drag mouse</b> look</div><div><b>E</b> talk, use, pick up</div>
+        <div><b>Q</b> Lens</div><div><b>F</b> socket · <b>X</b> splice</div>
+      </div>
+      <p class="small-print">Based on the chapter order of <i>Fundamentals of Software Architecture</i>, 2nd edition, by Mark Richards and Neal Ford. Not affiliated with the authors or publisher.</p>
+    </div>
   </div>
 
-  <button id="btn-pause" class="corner hidden" aria-label="Pause">❚❚</button>
+  <!-- Touch controls (shown on touch screens only) -->
+  <div id="touch" class="hidden">
+    <div id="stick"><div id="knob"></div></div>
+    <div id="tbtns">
+      <button data-key="KeyQ">Lens</button>
+      <button data-key="KeyX">Splice</button>
+      <button data-key="KeyF">Socket</button>
+      <button data-key="KeyE">Use</button>
+      <button data-key="Space" class="big">Jump</button>
+    </div>
+  </div>
 
   <script type="module" src="js/main.js"></script>
 </body>

@@ -1,118 +1,201 @@
-// Wires everything together: screen size, the game loop, menus, sound.
-// Most changes happen in game.js, themes.js and config.js instead.
-import { HINT, VIEW_W, VIEW_H, START_THEME } from './config.js';
-import { THEMES, THEME_ORDER } from './themes.js';
-import { input, setMapper } from './input.js';
-import * as audio from './audio.js';
-import { load, save } from './storage.js';
-import * as game from './game.js';
+// Wires everything together: renderer, camera, the game loop, saving,
+// keystones, and switching between worlds.
+import * as THREE from 'three';
+import * as input from './input.js';
+import * as ui from './ui.js';
+import { Player } from './player.js';
+import { LESSONS } from './lessons.js';
+import { keystoneMesh } from './build.js';
+import * as hub from './worlds/hub.js';
+import * as caverns from './worlds/caverns.js';
 
-const $ = (id) => document.getElementById(id);
-const canvas = $('game');
-const ctx = canvas.getContext('2d');
+const WORLDS = { hub, caverns };
+const SAVE_KEY = 'softarch-keystone-v1';
 
-// The game draws into a small buffer, which is scaled up to fit the window
-// with sharp pixels and letterboxing.
-const buffer = document.createElement('canvas');
-buffer.width = VIEW_W; buffer.height = VIEW_H;
-const bctx = buffer.getContext('2d');
-let fit = { scale: 1, ox: 0, oy: 0 };
+// ── Saved progress ──
+function load() {
+  try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; }
+}
+const saved = load();
+export const state = {
+  keystones: new Set(saved.keystones || []),
+  techDebt: saved.techDebt || 0,
+  flags: saved.flags || {},
+  lens: false,
+};
+export function save() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ keystones: [...state.keystones], techDebt: state.techDebt, flags: state.flags }));
+  } catch { /* storage blocked: progress lasts until the tab closes */ }
+}
 
+// ── Renderer, scene, camera ──
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.getElementById('view').append(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 400);
 function resize() {
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.round(innerWidth * dpr);
-  canvas.height = Math.round(innerHeight * dpr);
-  const scale = Math.min(canvas.width / VIEW_W, canvas.height / VIEW_H);
-  fit = { scale, ox: (canvas.width - VIEW_W * scale) / 2, oy: (canvas.height - VIEW_H * scale) / 2, dpr };
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = camera.aspect < 1 ? 78 : 60;   // see more of the world on a phone held upright
+  camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
 resize();
-setMapper((cx, cy) => ({ x: (cx * fit.dpr - fit.ox) / fit.scale, y: (cy * fit.dpr - fit.oy) / fit.scale }));
+input.attachLook(renderer.domElement);
+if (input.isTouch) input.setupTouch();
 
-// ── Screens ──
-let state = null;          // the current play-through (null on the title screen)
-let paused = false;
-let themeKey = THEMES[load('theme', START_THEME)] ? load('theme', START_THEME) : THEME_ORDER[0];
-let preview = { ...game.newGame(themeKey), preview: true };   // what the title screen shows behind the menu
-function show(id) {
-  for (const s of ['screen-title', 'screen-pause', 'screen-over']) $(s).classList.toggle('hidden', s !== id);
-  $('btn-pause').classList.toggle('hidden', !(state && !paused && !state.over));
-}
-function refreshTitle() {
-  const theme = THEMES[themeKey];
-  document.title = theme.name;
-  $('title-name').textContent = theme.name;
-  $('title-tagline').textContent = theme.tagline;
-  $('btn-theme').textContent = `🎨 Theme: ${THEME_ORDER.indexOf(themeKey) + 1} of ${THEME_ORDER.length}`;
-  document.documentElement.style.setProperty('--accent', theme.accent);
-  document.documentElement.style.setProperty('--accent-dark', theme.accentDark);
-  $('title-hint').textContent = HINT;
-  const best = load(`best-${themeKey}`, 0);
-  $('title-best').textContent = best ? `Best: ${best}` : '';
-  $('btn-sound').textContent = audio.isOn() ? '🔊 Sound on' : '🔇 Sound off';
-}
-function start() {
-  audio.unlock(); audio.sfx('start'); audio.music(true);
-  state = game.newGame(themeKey); paused = false; show(null);
-}
-function toTitle() { state = null; paused = false; audio.music(false); refreshTitle(); show('screen-title'); }
-function pause(p) { if (!state || state.over) return; paused = p; show(p ? 'screen-pause' : null); }
-function gameOver() {
-  audio.music(false); audio.sfx('over');
-  const best = Math.max(load(`best-${themeKey}`, 0), state.score);
-  save(`best-${themeKey}`, best);
-  $('over-score').textContent = `Score ${state.score} · Best ${best}`;
-  show('screen-over');
+const player = new Player(scene);
+const cam = { yaw: 0, pitch: 0.42, dist: 8, target: new THREE.Vector3() };
+
+// ── Worlds ──
+let world = null;
+let worldName = '';
+const pickups = [];
+
+function goto(name, spawnName = 'start') {
+  if (world) { scene.remove(world.group); world.dispose?.(); }
+  ui.clearLabels();
+  pickups.length = 0;
+  worldName = name;
+  world = WORLDS[name].build(ctx);
+  scene.add(world.group);
+  const sp = world.spawns[spawnName] || world.spawns.start;
+  player.place(sp.pos, sp.facing ?? 0);
+  cam.yaw = sp.facing ?? 0;
+  cam.target.copy(sp.pos);
+  ui.where(world.title, world.subtitle);
+  state.flags.lastWorld = name;
+  save();
 }
 
-$('btn-play').onclick = start;
-$('btn-again').onclick = start;
-$('btn-menu').onclick = toTitle;
-$('btn-resume').onclick = () => { audio.unlock(); pause(false); };
-$('btn-quit').onclick = toTitle;
-$('btn-pause').onclick = () => pause(true);
-$('btn-theme').onclick = () => {
-  audio.unlock(); audio.sfx('click');
-  themeKey = THEME_ORDER[(THEME_ORDER.indexOf(themeKey) + 1) % THEME_ORDER.length];
-  save('theme', themeKey); preview = { ...game.newGame(themeKey), preview: true }; refreshTitle();
-};
-$('btn-sound').onclick = () => { audio.unlock(); audio.setOn(!audio.isOn()); audio.sfx('click'); refreshTitle(); };
-addEventListener('pointerdown', () => audio.unlock());
-addEventListener('keydown', (e) => {
-  audio.unlock();
-  if (e.code === 'Escape' || e.code === 'KeyP') pause(!paused);
-  if ((e.code === 'Enter' || e.code === 'Space') && !state) start();
-});
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+// Put a keystone in the world for the player to walk into.
+function spawnKeystone(id, pos) {
+  if (state.keystones.has(id) || pickups.some((p) => p.id === id)) return;
+  const mesh = keystoneMesh();
+  mesh.position.copy(pos);
+  world.group.add(mesh);
+  pickups.push({ id, mesh, pos: pos.clone() });
+  ui.toast('A keystone has appeared!', 'good');
+}
 
-// ── The loop: fixed 60 updates a second, draw every frame ──
-const STEP = 1 / 60;
-let acc = 0;
-let last = performance.now();
-function frame(now) {
-  acc += Math.min(0.25, (now - last) / 1000);
-  last = now;
-  if (state && !paused && !state.over) {
-    while (acc >= STEP) {
-      game.update(state, STEP, input);
-      input.endFrame();
-      acc -= STEP;
-      if (state.over) break;
+async function award(id) {
+  if (state.keystones.has(id)) return;
+  state.keystones.add(id);
+  save();
+  await ui.lessonCard(LESSONS[id]);
+  world.onKeystone?.(id);
+}
+
+function addDebt(n, why) {
+  state.techDebt = Math.max(0, state.techDebt + n);
+  save();
+  if (why) ui.toast(`${n > 0 ? '+' : ''}${n} tech debt: ${why}`, n > 0 ? 'bad' : 'good', 5000);
+}
+
+const ctx = { THREE, scene, ui, state, save, goto, spawnKeystone, award, addDebt, player, camera };
+
+// ── The loop ──
+const clock = new THREE.Timer();
+let t = 0;
+let playing = false;
+const mv = new THREE.Vector3();
+const tmp = new THREE.Vector3();
+const ray = new THREE.Ray();
+const hitPt = new THREE.Vector3();
+let camDist = 8;
+
+function frame() {
+  clock.update();
+  const dt = Math.min(0.05, clock.getDelta());
+  t += dt;
+  const busy = ui.isBusy() || !playing;
+
+  world.update(dt, t);
+
+  // Walk relative to where the camera is looking.
+  mv.set(0, 0, 0);
+  if (!busy) {
+    const a = input.moveAxes();
+    const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
+    mv.set(fx * a.y + Math.cos(cam.yaw) * a.x, 0, fz * a.y - Math.sin(cam.yaw) * a.x);
+  }
+  player.update(dt, mv, !busy && (input.pressed('Space') || input.pressed('KeyJ')), world.solids);
+
+  // Keystones to collect.
+  for (let i = pickups.length - 1; i >= 0; i--) {
+    const p = pickups[i];
+    p.mesh.rotation.y += dt * 2;
+    p.mesh.position.y = p.pos.y + Math.sin(t * 2.5) * 0.15;
+    tmp.copy(player.pos); tmp.y += 0.9;
+    if (tmp.distanceTo(p.mesh.position) < 1.3) {
+      world.group.remove(p.mesh);
+      pickups.splice(i, 1);
+      award(p.id);
     }
-  } else { acc = 0; input.endFrame(); }
-  if (state && state.over && !state.ended) { state.ended = true; gameOver(); }
+  }
 
-  if (state) game.draw(bctx, state);
-  else { preview.t = now / 1000; game.draw(bctx, preview); }
-  ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(buffer, fit.ox, fit.oy, VIEW_W * fit.scale, VIEW_H * fit.scale);
+  // The nearest thing we can use.
+  let best = null, bestD = Infinity;
+  if (!busy) {
+    for (const it of world.interactables) {
+      if (it.enabled === false) continue;
+      const d = it.pos.distanceTo(player.pos);
+      if (d < (it.radius || 2) && d < bestD) { best = it; bestD = d; }
+    }
+  }
+  ui.prompt(best ? Object.entries(best.actions).map(([k, a]) => [k.replace('Key', ''), typeof a.label === 'function' ? a.label() : a.label]) : null);
+  if (best) for (const [code, a] of Object.entries(best.actions)) if (input.pressed(code)) { a.fn(); break; }
+
+  if (!busy && input.pressed('KeyQ')) { state.lens = !state.lens; world.setLens?.(state.lens); }
+
+  // Camera: orbit behind the player, drag to look around.
+  cam.yaw -= input.look.dx * 0.006;
+  cam.pitch = THREE.MathUtils.clamp(cam.pitch + input.look.dy * 0.004, 0.05, 1.25);
+  if (input.look.zoom) { cam.dist = THREE.MathUtils.clamp(cam.dist + input.look.zoom * 0.8, 4, 16); input.look.zoom = 0; }
+  if (!busy && (input.held('KeyZ') || input.held('Comma'))) cam.yaw += dt * 2;
+  if (!busy && (input.held('KeyC') || input.held('Period'))) cam.yaw -= dt * 2;
+  tmp.copy(player.pos); tmp.y += 1.4;
+  cam.target.lerp(tmp, Math.min(1, dt * 10));
+  // Pull the camera in if a wall is between it and the player.
+  ray.origin.copy(cam.target);
+  ray.direction.set(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
+  let dist = cam.dist;
+  for (const s of world.solids) {
+    if (!s.solid || s.box.containsPoint(ray.origin)) continue;
+    const hit = ray.intersectBox(s.box, hitPt);
+    if (hit) dist = Math.min(dist, Math.max(1.2, hit.distanceTo(ray.origin) - 0.3));
+  }
+  camDist += (dist - camDist) * Math.min(1, dt * (dist < camDist ? 20 : 4));
+  camera.position.copy(ray.direction).multiplyScalar(camDist).add(cam.target);
+  camera.lookAt(cam.target);
+
+  ui.hud(state, world);
+  ui.updateLabels(camera);
+  renderer.render(scene, camera);
+  input.endFrame();
   requestAnimationFrame(frame);
 }
-refreshTitle();
-show('screen-title');
+
+// ── Title screen ──
+document.getElementById('btn-play').onclick = () => {
+  document.getElementById('title').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  playing = true;
+  if (!state.flags.metGilly) world.greet?.();
+};
+document.getElementById('btn-reset').onclick = () => {
+  try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
+  location.reload();
+};
+if (!state.keystones.size) document.getElementById('btn-reset').classList.add('hidden');
+
+goto(state.flags.lastWorld && WORLDS[state.flags.lastWorld] ? state.flags.lastWorld : 'hub');
 requestAnimationFrame(frame);
 
-// For automated tests and the playtest skill: window.__game.state etc.
-window.__game = { get state() { return state; }, get theme() { return themeKey; }, start, pause, toTitle, game };
+// For automated tests: window.__game.state, .player, .goto(...) etc.
+window.__game = { state, player, goto, award, get world() { return world; }, get worldName() { return worldName; }, cam, input };

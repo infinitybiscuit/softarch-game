@@ -1,0 +1,216 @@
+// THE HUB: the Old Data Centre, plus the Prologue (Chapter 1).
+//   Keystone "law1": cross the trench by one of two bridges and name what it traded away.
+//   Keystone "law2": find out why the strange wall is there before removing it.
+// Doors lead to the worlds. In this stage only Cable Caverns (Chapter 3) is open.
+import * as THREE from 'three';
+import { box, mat, glow, moveTo, person } from '../build.js';
+
+export function build(ctx) {
+  const { ui, state, save } = ctx;
+  const group = new THREE.Group();
+  const solids = [];
+  const interactables = [];
+  const lensLabels = [];
+  const add = (o) => { const s = box(group, o); solids.push(s); return s; };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+  // ── Atmosphere ──
+  group.add(new THREE.HemisphereLight(0xb5d3ff, 0x2a2018, 1.5));
+  const sun = new THREE.DirectionalLight(0xfff1dc, 2.2);
+  sun.position.set(18, 30, 12);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, far: 100 });
+  group.add(sun);
+  ctx.scene.background = new THREE.Color(0x0e1620);
+  ctx.scene.fog = new THREE.Fog(0x0e1620, 35, 110);
+
+  // ── Floor, walls and the trench ──
+  add({ x: 0, z: -9, top: 0, w: 40, h: 1, d: 42, color: 0x4a5561 });           // main hall floor (x -20..20, z -30..12)
+  for (let x = -18; x <= 18; x += 4) {                                          // floor tile lines
+    const line = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 42), mat(0x4b5662));
+    line.position.set(x, 0.01, -9); group.add(line);
+  }
+  add({ x: -20.5, z: -9, top: 4, w: 1, h: 5, d: 42, color: 0x2a313a });        // west wall
+  add({ x: 0, z: 12.5, top: 4, w: 42, h: 5, d: 1, color: 0x2a313a });          // south wall
+  add({ x: 0, z: -30.5, top: 6, w: 42, h: 7, d: 1, color: 0x2a313a });         // north wall (with the doors)
+  add({ x: 20.5, z: -20, top: 4, w: 1, h: 5, d: 20, color: 0x2a313a });        // east wall, north part
+  add({ x: 20.5, z: 9.5, top: 4, w: 1, h: 5, d: 5, color: 0x2a313a });         // east wall, south part
+  // The trench: a gap full of cable bundles far below.
+  for (let i = 0; i < 6; i++) {
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 30, 6), glow([0x4fe0ff, 0xff8a3d, 0x5be37d][i % 3], 0.6));
+    c.rotation.x = Math.PI / 2; c.position.set(22 + i, -9 - (i % 2) * 2, 0); group.add(c);
+  }
+
+  // ── Rack rows with blinking lights ──
+  const leds = [];
+  const ledMats = [glow(0x5be37d, 2), glow(0x4fe0ff, 2), glow(0xffc94a, 2)];
+  const rackRow = (x, z0, z1, facing) => {
+    for (let z = z0; z <= z1; z += 1.3) {
+      add({ x, z, top: 2.4, w: 1.1, h: 2.4, d: 1.2, color: 0x1c222b });
+      for (let k = 0; k < 5; k++) {
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.08), ledMats[(k + Math.round(z)) % 3]);
+        led.position.set(x + facing * 0.56, 0.5 + k * 0.38, z - 0.3 + (k % 3) * 0.25);
+        group.add(led); leds.push(led);
+      }
+    }
+  };
+  rackRow(-17.5, -26, -2, 1);
+  rackRow(-17.5, 2, 10, 1);
+  rackRow(16, -26, -10, -1);
+  // Overhead cable trays.
+  for (const x of [-17.5, 16]) {
+    const tray = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.12, 40), mat(0x5a6470));
+    tray.position.set(x, 3.4, -9); group.add(tray);
+  }
+
+  // ── Gilly, the retired lead engineer ──
+  const gilly = person({ body: 0x6b4fa0, hat: null, beard: 0xdddddd, skin: 0xd9a77c });
+  gilly.position.set(-2.5, 0, 0); gilly.rotation.y = -0.6;
+  group.add(gilly);
+  const gillyLbl = ui.label('Gilly', 'sign', V(-2.5, 2.4, 0));
+  async function talkGilly() {
+    const n = state.keystones.size;
+    if (!state.flags.metGilly) return greet();
+    if (n < 2) {
+      await ui.dialog('Gilly', [
+        state.keystones.has('law1') ? 'Good, you crossed the trench and owned the trade-off.' : 'The trench is through the gap in the east wall. Two bridges cross it. Take either one, then tell the console on the far side what it cost you.',
+        state.keystones.has('law2') ? 'And you found out why the wall is there. Nice.' : 'Then there\'s that strange wall over on the west side. Someone wants it gone. Find out why it was built before you touch it.',
+        'Two keystones and the door to Cable Caverns opens. It\'s the north wall, middle door.',
+      ]);
+    } else if (n < 5) {
+      await ui.dialog('Gilly', [
+        'The Cable Caverns door is open. Chapter 3: modularity.',
+        'Down there every module is wired to others. Land on one and everything wired to it shakes. Sound familiar? It\'s the NAS share all ten VMs mount, but in code.',
+        'Press Q for your Lens. It shows which cables are real needs and which are accidents.',
+      ]);
+    } else {
+      await ui.dialog('Gilly', [
+        'Five keystones. That\'s the Prologue and Chapter 3 done.',
+        'The Observatory and the Bazaar open in the next stage. Until then, go back down and see if you can get the change cost even lower.',
+      ]);
+    }
+  }
+  async function greet() {
+    state.flags.metGilly = true; save();
+    await ui.dialog('Gilly', [
+      'Ah, you must be the new owner. Welcome to the Old Data Centre. You\'ve inherited all of it, and the software it runs.',
+      'You know racks, networks, storage and failover better than most developers ever will. Software architecture is the same kind of thinking, just one layer up, inside the application.',
+      'First lesson. Everything in architecture is a trade-off. Cross the trench to the east by either bridge, then tell the console what your choice cost you.',
+      'Second lesson. There\'s a wall on the west side that someone wants removed. Before you change anything, find out why it was built.',
+      'Walk with WASD or the arrows, Space to jump, drag to look around, E to use things. Off you go.',
+    ]);
+  }
+  interactables.push({ pos: V(-2.5, 0, 0), radius: 2.6, actions: { KeyE: { label: 'Talk to Gilly', fn: talkGilly } } });
+
+  // ── Prologue 1: the two bridges (First Law) ──
+  const fast = add({ x: 24, z: -3, top: 0, w: 8.2, h: 0.25, d: 0.55, color: 0xb8863b });   // a narrow plank
+  const sturdy = add({ x: 24, z: 3, top: 0, w: 8.2, h: 0.4, d: 2.6, color: 0x6c7a89 });    // wide deck
+  add({ x: 24, z: 1.75, top: 1.1, w: 8.2, h: 0.9, d: 0.15, color: 0x8a98a8 });             // rails
+  add({ x: 24, z: 4.25, top: 1.1, w: 8.2, h: 0.9, d: 0.15, color: 0x8a98a8 });
+  const gate = add({ x: 24, z: 3, top: 2.6, w: 0.3, h: 2.6, d: 2.4, color: 0xc0392b });     // slow safety gate
+  add({ x: 33, z: 0, top: 0, w: 10, h: 1, d: 12, color: 0x39424d });                        // the far island
+  const consolePos = V(33, 0, 0);
+  add({ x: 33, z: 0, top: 1.1, w: 1, h: 1.1, d: 0.6, color: 0x24303c });
+  const screen = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.05), glow(0x4fe0ff, 1));
+  screen.position.set(33, 1.4, 0.32); screen.rotation.x = -0.4; group.add(screen);
+  ui.label('Trade-off console', 'sign', V(33, 2.3, 0));
+  lensLabels.push(ui.label('Fast plank · 1 second · no rails', 'lens', V(24, 1.2, -3)));
+  lensLabels.push(ui.label('Sturdy bridge · rails · gate takes 3 s', 'lens', V(24, 3.2, 3)));
+  let gateOpen = 0;
+  let lastBridge = null;
+
+  async function useConsole() {
+    if (state.keystones.has('law1')) return ui.toast('You already named your trade-off here.');
+    if (!lastBridge) return ui.toast('Cross the trench by one of the bridges first.');
+    const isFast = lastBridge === 'fast';
+    const pick = await ui.dialog('Trade-off console', [
+      `You came across the ${isFast ? 'fast plank' : 'sturdy bridge'}. It got you here.`,
+      'What did it trade away?',
+    ], isFast
+      ? ['Nothing. It was simply the better bridge.', 'Safety. It was quick, but narrow, with no rails to stop a fall.', 'Speed. It took ages.']
+      : ['Speed. The gate made me wait, and the long deck was slower.', 'Nothing. It was simply the better bridge.', 'Safety. It was risky.']);
+    const right = isFast ? 1 : 0;
+    if (pick === right) {
+      await ui.dialog('Trade-off console', [
+        'Correct. Neither bridge was "the best". Each was best at something, and paid for it with something else.',
+        'Architects can\'t find the perfect answer, only the least-worst one for the situation. And you only know it\'s least-worst once you\'ve named the costs.',
+      ]);
+      ctx.spawnKeystone('law1', V(35.5, 1.2, 0));
+    } else {
+      ui.toast('Not quite. Every choice gave something up. Which thing?', 'bad');
+    }
+  }
+  interactables.push({ pos: consolePos, radius: 2.4, actions: { KeyE: { label: 'Use the console', fn: useConsole } } });
+
+  // ── Prologue 2: the strange wall (Second Law) ──
+  add({ x: -11, z: -8, top: 3, w: 6, h: 3, d: 0.4, color: 0x8c6d4f });
+  ui.label('A strange wall', 'sign', V(-11, 3.6, -8));
+  lensLabels.push(ui.label('Purpose: unknown', 'lens', V(-11, 2.4, -7.6)));
+  const note = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.35), mat(0xf3ecd8));
+  note.position.set(-11.4, 0.02, -9.6); note.rotation.y = 0.3; group.add(note);
+  interactables.push({ pos: V(-11, 0, -6.8), radius: 2.2, actions: { KeyE: { label: 'Read the ticket on the wall', fn: () => ui.dialog('Ticket on the wall', [
+    'TICKET 4471: "Please remove this wall. It\'s in the way and makes the hall look messy."',
+    'Nobody has written down why it was built. Maybe look around the back before calling in the demolition crew.',
+  ]) } } });
+  interactables.push({ pos: V(-11.4, 0, -9.6), radius: 1.6, actions: { KeyE: { label: 'Read the dusty note', fn: async () => {
+    await ui.dialog('A dusty note', [
+      '"This wall separates the hot aisle from the cold aisle. Without it, hot exhaust from row B gets sucked into the front of row A and the racks cook in summer."',
+      '"If you\'re reading this because someone wants it gone: please don\'t. — the original builder"',
+      'The how was obvious: a wall. The why was the only thing that mattered, and it nearly got lost.',
+    ]);
+    ctx.spawnKeystone('law2', V(-11.4, 1.1, -10.8));
+  } } } });
+
+  // ── Doors on the north wall ──
+  const doors = [
+    { x: -9, name: 'The Observatory', ch: 'Ch 2 · coming in stage 2', open: false },
+    { x: 0, name: 'Cable Caverns', ch: 'Ch 3 · Modularity', open: true, world: 'caverns' },
+    { x: 9, name: 'The -ilities Bazaar', ch: 'Ch 4–5 · coming soon', open: false },
+  ];
+  const cavernBarrier = { mesh: null };
+  for (const d of doors) {
+    add({ x: d.x - 2, z: -29.6, top: 4, w: 0.6, h: 4, d: 0.8, color: 0x50606f });
+    add({ x: d.x + 2, z: -29.6, top: 4, w: 0.6, h: 4, d: 0.8, color: 0x50606f });
+    add({ x: d.x, z: -29.6, top: 4.6, w: 4.6, h: 0.6, d: 0.8, color: 0x50606f });
+    const portal = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 4), new THREE.MeshBasicMaterial({ color: d.open ? 0x4fe0ff : 0x333a44, transparent: true, opacity: d.open ? 0.55 : 0.8 }));
+    portal.position.set(d.x, 2, -29.75); group.add(portal);
+    if (d.world) cavernBarrier.mesh = portal;
+    ui.label(`${d.name}<br><small>${d.ch}</small>`, 'sign', V(d.x, 5.4, -29.2)).maxDist = 60;
+    interactables.push({ pos: V(d.x, 0, -28.6), radius: 2.4, actions: { KeyE: { label: d.open ? `Enter ${d.name}` : d.name, fn: () => {
+      if (!d.open) return ui.toast(`${d.name} opens in a later stage of the build.`);
+      const need = ['law1', 'law2'].filter((k) => !state.keystones.has(k)).length;
+      if (need) return ui.toast(`Locked. Earn the two Prologue keystones first (${2 - need} of 2).`, 'bad');
+      ctx.goto(d.world);
+    } } } });
+  }
+
+  const setLens = (on) => { for (const l of lensLabels) l.show = on; };
+  setLens(state.lens);
+
+  function update(dt, t) {
+    for (let i = 0; i < leds.length; i++) leds[i].visible = Math.sin(t * (2 + (i % 7)) + i) > -0.3;
+    gilly.rotation.y = -0.6 + Math.sin(t * 0.7) * 0.2;
+    // The safety gate opens slowly when you stand near it, and closes behind you.
+    const p = ctx.player.pos;
+    const near = Math.abs(p.x - 24) < 4.5 && Math.abs(p.z - 3) < 2;
+    gateOpen = THREE.MathUtils.clamp(gateOpen + (near ? dt / 3 : -dt / 2), 0, 1);
+    moveTo(gate, 24, 2.6 - 1.3 + gateOpen * 2.9, 3);
+    if (ctx.player.on === fast) lastBridge = 'fast';
+    if (ctx.player.on === sturdy) lastBridge = 'sturdy';
+    const unlocked = state.keystones.has('law1') && state.keystones.has('law2');
+    if (cavernBarrier.mesh) cavernBarrier.mesh.material.opacity = unlocked ? 0.55 + Math.sin(t * 3) * 0.15 : 0.15;
+  }
+
+  return {
+    group, solids, interactables, update, setLens,
+    title: 'The Old Data Centre',
+    subtitle: 'Prologue · Chapter 1',
+    greet,
+    spawns: {
+      start: { pos: V(0, 0, 4), facing: 0 },
+      caverns: { pos: V(0, 0, -26), facing: Math.PI },
+    },
+    dispose() { gillyLbl.el.remove(); },
+  };
+}
