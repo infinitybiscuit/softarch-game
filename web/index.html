@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1b2340">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="My First Game">
+  <title>My First Game</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Game screen"></canvas>
+
+  <!-- Menus sit over the canvas. Only one is shown at a time. -->
+  <div id="screen-title" class="screen">
+    <h1 id="title-name">My First Game</h1>
+    <p class="tagline" id="title-tagline"></p>
+    <button class="btn" id="btn-play">▶ Play</button>
+    <button class="btn small" id="btn-theme">🎨 Theme</button>
+    <button class="btn small" id="btn-sound">🔊 Sound on</button>
+    <p class="hint" id="title-hint">Arrow keys or drag to move</p>
+    <p class="best" id="title-best"></p>
+  </div>
+
+  <div id="screen-pause" class="screen hidden">
+    <h2>Paused</h2>
+    <button class="btn" id="btn-resume">▶ Resume</button>
+    <button class="btn small" id="btn-quit">Quit to title</button>
+  </div>
+
+  <div id="screen-over" class="screen hidden">
+    <h2 id="over-title">Game over</h2>
+    <p class="score" id="over-score"></p>
+    <button class="btn" id="btn-again">↻ Play again</button>
+    <button class="btn small" id="btn-menu">Back to title</button>
+  </div>
+
+  <button id="btn-pause" class="corner hidden" aria-label="Pause">❚❚</button>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git pull:*)",
+      "Bash(git push)",
+      "Bash(git remote get-url:*)",
+      "Bash(python3 -m http.server:*)",
+      "Bash(python -m http.server:*)",
+      "Bash(npx serve:*)",
+      "Bash(gh run list:*)",
+      "Bash(gh run watch:*)"
+    ]
+  }
+}
