@@ -8,7 +8,7 @@ export const HINT = 'Arrow keys or drag to move';
 
 // Prefix for saved data (high score, sound setting). Make it unique to this
 // game so two games on the same github.io address don't overwrite each other.
-export const STORAGE_PREFIX = 'my-first-game-';
+export const STORAGE_PREFIX = 'goal-rush-banana-storm-';
 
 // The game is drawn at a small "art" resolution and scaled up with sharp
 // pixels. Portrait suits phones held in one hand; swap the numbers for

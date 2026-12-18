@@ -20,11 +20,14 @@ const UNITED_COLOURS = {
   f: '#f1c27d',   // skin
   h: '#3b2414',   // hair
   b: '#222222',   // black socks
+  g: '#ffb300',   // golden ball
+  G: '#fff3a0',   // golden shine
+  c: '#7fe3ff',   // shield bubble
 };
 
 const united = {
   name: 'Red Devils Goal Rush',
-  tagline: 'Score goals. Dodge the yellow cards.',
+  tagline: 'Score goals, grab golden balls, dodge the yellow cards.',
   goodWord: 'Goals',          // what the score counts
   accent: '#da291c',          // button colour
   accentDark: '#8f150c',
@@ -60,6 +63,24 @@ const united = {
     'kyyyk',
     'kyyyk',
     'kkkkk',
+  ], UNITED_COLOURS),
+  gold: sprite([            // a golden ball, worth 5 goals
+    '..kkk..',
+    '.kGggk.',
+    'kGgkggk',
+    'kgkkkgk',
+    'kggkggk',
+    '.kgggk.',
+    '..kkk..',
+  ], UNITED_COLOURS),
+  shield: sprite([          // a shield bubble: blocks the next yellow card
+    '..ccc..',
+    '.cwwwc.',
+    'cwrrrwc',
+    'cwrwrwc',
+    'cwrrrwc',
+    '.cwrwc.',
+    '..ccc..',
   ], UNITED_COLOURS),
   // The background: a striped pitch with a red stand full of fans at the top.
   drawBackground(ctx, W, H, t) {
@@ -100,11 +121,15 @@ const KONG_COLOURS = {
   n: '#6b4a1a',   // banana stem
   s: '#8a8f99',   // boulder
   S: '#5c616b',   // boulder shadow
+  g: '#ffb300',   // golden banana
+  G: '#fff3a0',   // golden shine
+  c: '#7fe3ff',   // shield bubble
+  l: '#3ecf8e',   // leaf
 };
 
 const kong = {
   name: "Kong's Banana Storm",
-  tagline: 'Grab the bananas. Dodge the boulders.',
+  tagline: 'Grab bananas, hunt golden ones, dodge the boulders.',
   goodWord: 'Bananas',
   accent: '#e8731c',
   accentDark: '#9c4407',
@@ -137,6 +162,23 @@ const kong = {
     'kssssSk',
     '.kSSSk.',
     '..kkk..',
+  ], KONG_COLOURS),
+  gold: sprite([            // a golden banana, worth 5 bananas
+    '.....kn',
+    '....kGk',
+    '...kGgk',
+    '.kkGgk.',
+    'kgggk..',
+    '.kkk...',
+  ], KONG_COLOURS),
+  shield: sprite([          // a leaf bubble: blocks the next boulder
+    '..ccc..',
+    '.c.l.c.',
+    'c.lll.c',
+    'cllllc.',
+    'c.lnl.c',
+    '.c.n.c.',
+    '..ccc..',
   ], KONG_COLOURS),
   // The background: a sunset sky, a smoking volcano and jungle trees.
   drawBackground(ctx, W, H, t) {

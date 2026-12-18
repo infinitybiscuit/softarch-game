@@ -102,6 +102,15 @@ const SFX = {
   start: () => [523, 659, 784, 1047].forEach((f, i) => tone({ f, t: i * 0.07, dur: 0.1, vol: 0.12 })),
   over: () => [392, 330, 262, 196].forEach((f, i) => tone({ wave: 'triangle', f, t: i * 0.14, dur: 0.18, vol: 0.3 })),
   click: () => tone({ f: 600, dur: 0.03, vol: 0.1 }),
+  // A sparkly run of high notes for golden things.
+  gold: () => [1047, 1319, 1568, 2093].forEach((f, i) => tone({ f, t: i * 0.05, dur: 0.1, vol: 0.12 })),
+  // A rising "whoop" when you grab a shield, and a pop when it blocks a hit.
+  shield: () => tone({ wave: 'sine', f: 400, f2: 1200, dur: 0.25, vol: 0.25 }),
+  pop: () => { noise({ dur: 0.08, vol: 0.25 }); tone({ wave: 'sine', f: 900, f2: 300, dur: 0.12, vol: 0.2 }); },
+  // The referee's whistle: two quick high blasts (a level up in the football theme).
+  whistle: () => { tone({ wave: 'sine', f: 2600, f2: 2500, dur: 0.15, vol: 0.2 }); tone({ wave: 'sine', f: 2600, f2: 2400, t: 0.2, dur: 0.35, vol: 0.2 }); },
+  // Kong's roar: a low growl that slides down (a level up in the Kong theme).
+  roar: () => { noise({ dur: 0.5, vol: 0.3 }); tone({ wave: 'sawtooth', f: 140, f2: 60, dur: 0.5, vol: 0.3 }); },
 };
 
 export function sfx(name) {
