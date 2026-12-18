@@ -4,12 +4,12 @@ This is a 3D browser game that teaches software architecture to an experienced i
 
 ## Teaching rules
 - Each world opens with the idea's infrastructure twin, lets the player feel the problem, and only then names the book's term.
-- Keystones are earned by solving something in the world, never by a plain quiz. Every keystone has a lesson card in `web/js/lessons.js`: body, infra twin, and optional short code ("look inside").
+- Keystones are earned by solving something in the world, never by a plain quiz. Every keystone has a lesson card in `web/src/lessons.js`: body, infra twin, and optional short code ("look inside").
 - Write all game text in our own words. Never copy passages, figures or diagrams from the book. Original characters and art only. Don't recreate any existing game's characters, levels or look.
 
 ## Technical rules
 - Static site in `web/`, published to GitHub Pages from `main` by `.github/workflows/pages.yml`. There's no build step and no npm at runtime. three.js is vendored in `web/vendor/`.
 - Use relative paths only. No servers, accounts, analytics or external APIs. Save progress in localStorage (`softarch-keystone-v1`).
-- Each world is a module in `web/js/worlds/` that exports `build(ctx)` and returns `{ group, solids, interactables, update, spawns, title, subtitle }`, plus optional `setLens` and `metrics`.
+- Each world is a module in `web/src/worlds/` that exports `build(ctx)` and returns `{ group, solids, interactables, update, spawns, title, subtitle }`, plus optional `setLens` and `metrics`.
 - Keep `window.__game` working, because headless tests use it.
 - Desktop first, but keep the touch controls working.

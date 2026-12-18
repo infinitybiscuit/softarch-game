@@ -72,6 +72,16 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="src/main.js?v=2"></script>
+  <script>
+    // If the game code fails to load, say so on the title screen instead of doing nothing.
+    function bootFail(msg) {
+      var p = document.createElement("p"); p.className = "small-print"; p.style.color = "#ff8a3d";
+      p.textContent = "The game could not start: " + msg + ". Try reloading, or opening the link in a private tab.";
+      document.querySelector(".title-inner").append(p);
+    }
+    addEventListener("error", function (e) { if (!window.__game) bootFail(e.message || "a file failed to load"); }, true);
+    setTimeout(function () { if (!window.__game) bootFail("it is taking too long to load"); }, 15000);
+  </script>
 </body>
 </html>
