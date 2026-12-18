@@ -1,4 +1,8 @@
-# My first game
+# Goal Rush and Banana Storm
+
+Play it: https://infinitybiscuit.github.io/softarch-game/
+
+New on top of the starter: rare golden balls and bananas (worth 5), a shield bubble that blocks one hit, levels every 10 points, and a referee whistle or Kong roar when you level up.
 
 A "catch and dodge" game with two themes to start from:
 
