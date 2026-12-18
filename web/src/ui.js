@@ -5,6 +5,8 @@ import * as THREE from 'three';
 const $ = (id) => document.getElementById(id);
 let busy = false;
 export const isBusy = () => busy;
+// While a dialogue or card is open, hide the touch controls so they can't cover its buttons.
+function setBusy(b) { busy = b; document.body.classList.toggle('busy', b); }
 
 // ── HUD ──
 export function hud(state, world) {
@@ -51,7 +53,7 @@ export function toast(text, kind = '', ms = 3800) {
 // lines: array of strings. choices: optional array of strings for the last line.
 // Resolves with the chosen index (or -1 when there were no choices).
 export function dialog(who, lines, choices = null) {
-  busy = true;
+  setBusy(true);
   const box = $('dialog');
   box.classList.remove('hidden');
   $('dlg-who').textContent = who;
@@ -88,7 +90,7 @@ export function dialog(who, lines, choices = null) {
       removeEventListener('keydown', onKey);
       box.removeEventListener('click', onClick);
       box.classList.add('hidden');
-      setTimeout(() => { busy = false; }, 50);
+      setTimeout(() => setBusy(false), 50);
       resolve(n);
     }
     addEventListener('keydown', onKey);
@@ -99,7 +101,7 @@ export function dialog(who, lines, choices = null) {
 
 // ── Lesson card, shown when a keystone is earned ──
 export function lessonCard(l) {
-  busy = true;
+  setBusy(true);
   $('card-tag').textContent = `◆ Keystone · ${l.chapter}`;
   $('card-title').textContent = l.name;
   $('card-body').textContent = l.body;
@@ -114,7 +116,7 @@ export function lessonCard(l) {
       $('card').classList.add('hidden');
       $('card-ok').onclick = null;
       removeEventListener('keydown', onKey);
-      setTimeout(() => { busy = false; }, 50);
+      setTimeout(() => setBusy(false), 50);
       resolve();
     };
     const onKey = (e) => { if (e.code === 'Enter' || e.code === 'Escape') close(); };
