@@ -96,7 +96,7 @@ function skyDome(top, horizon, bottom) {
 }
 
 // The same sky as an equirectangular image (for the WebGPU renderer).
-let gradTex = null;
+const gradTex = [];
 function gradientSky(top, horizon, bottom, lamps = []) {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 128;
@@ -112,11 +112,11 @@ function gradientSky(top, horizon, bottom, lamps = []) {
     g.fillStyle = css(l.color);
     g.fillRect(u - (l.w || 6), v - (l.h || 2), 2 * (l.w || 6), 2 * (l.h || 2));
   }
-  gradTex?.dispose();
-  gradTex = new THREE.CanvasTexture(c);
-  gradTex.mapping = THREE.EquirectangularReflectionMapping;
-  gradTex.colorSpace = THREE.SRGBColorSpace;
-  return gradTex;
+  const t = new THREE.CanvasTexture(c);
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  gradTex.push(t);
+  return t;
 }
 
 // ── Reflections: a tiny scene in the world's own colours, blurred into an environment map ──
@@ -152,9 +152,10 @@ export function atmosphere(ctx, group, o) {
   if (ctx.renderer.isWebGPURenderer) {
     // The WebGPU renderer can't run the sky's hand-written shader, so the sky
     // and reflections come from a gradient image instead.
-    const sky = gradientSky(top, horizon, bottom, o.lamps);
-    if (!LOW) ctx.scene.background = sky;
-    ctx.scene.environment = quality.reflections ? sky : null;
+    // Plain gradient for what you see; the lamps only show up in reflections.
+    for (const t of gradTex.splice(0)) t.dispose();
+    if (!LOW) ctx.scene.background = gradientSky(top, horizon, bottom);
+    ctx.scene.environment = quality.reflections ? gradientSky(top, horizon, bottom, o.lamps) : null;
   } else {
     if (!LOW) group.add(skyDome(top, horizon, bottom));
     ctx.scene.environment = quality.reflections ? environment(ctx.renderer, o) : null;

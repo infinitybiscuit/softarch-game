@@ -87,6 +87,19 @@ The game takes these flags in its address:
 
 To compare on a phone, play for 10 minutes each with `?debug=perf` and `?renderer=webgpu&debug=perf`. Note the frame rate, the worst frame time and how warm the phone gets. On the WebGPU path, the sky and reflections come from a gradient image (the WebGPU renderer can't run the sky's hand-written shader), and the halo point clouds are replaced by bloom.
 
+### Trial result (2026-12-19)
+
+On Tim's iPhone, in the hub at 2× pixel density, both renderers held 60 fps, with a worst frame of 17–18 ms:
+
+| Renderer | Draw calls | Triangles |
+|---|---|---|
+| WebGL | 67 | 111k |
+| WebGPU | 78 | 112k |
+
+WebGPU added a noticeable stutter when moving between rooms, because it was building shaders as you walked. Each world's shaders are now built behind a short fade before it's shown, on both renderers.
+
+**Outcome:** WebGPU becomes the default wherever a real GPU offers it, with the classic WebGL renderer everywhere else. Software adapters don't count, and `?renderer=webgl` forces WebGL. The WebGPU renderer's own WebGL 2 fallback is not used by default, because it was slower than the classic renderer.
+
 ## Consequences
 
 - The repo gains an `art/` folder of Blender scripts and a `web/assets/` folder of compressed glTF files, plus a one-off command to rebuild assets. Players still download only static files; there's still no build step for the game itself.

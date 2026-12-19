@@ -93,3 +93,7 @@ body.busy #touch { display: none; }
 body.on-title #touch { display: none; }
 body.touch .desk-only { display: none; }
 body:not(.touch) .touch-only { display: none; }
+
+/* A brief fade while a new world's shaders are prepared */
+#fade { position: fixed; inset: 0; background: #070b10; opacity: 0; pointer-events: none; transition: opacity 0.25s; z-index: 5; }
+#fade.on { opacity: 1; transition: none; }
