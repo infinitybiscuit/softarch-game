@@ -4,7 +4,7 @@
 // Doors lead to the worlds. In this stage only Cable Caverns (Chapter 3) is open.
 import * as THREE from 'three';
 import { box, boxGeo, mat, glow, moveTo, person } from '../build.js';
-import { atmosphere, dust, halo, halos } from '../look.js';
+import { atmosphere, dust, halos, haloTexture } from '../look.js';
 
 export function build(ctx) {
   const { ui, state, save } = ctx;
@@ -30,11 +30,15 @@ export function build(ctx) {
     envIntensity: 0.7,
   });
   const drift = dust(group, { count: 140, box: [40, 6, 42], centre: [0, 3, -9], color: 0xffe2b8, size: 0.1 });
-  // Warm work lamps hanging over the hall (bright panels, no real lights).
+  // Warm pools of light on the floor where work lamps would hang. Just soft
+  // decals: floating lamp bars read as bright stripes on a phone.
   for (const z of [-22, -9, 4]) {
-    const lamp = new THREE.Mesh(boxGeo(6, 0.12, 0.6), glow(0xffd29a, 1.6));
-    lamp.position.set(0, 4.6, z); group.add(lamp);
-    lamp.add(halo(0xffc98a, 5, 0.25));
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(16, 12), new THREE.MeshBasicMaterial({
+      map: haloTexture(), color: 0xffc98a, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(0, 0.03, z);
+    group.add(pool);
   }
 
   // ── Floor, walls and the trench ──

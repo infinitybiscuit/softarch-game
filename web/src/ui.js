@@ -139,15 +139,40 @@ export function label(html, cls = '', pos = new THREE.Vector3()) {
   return l;
 }
 export function clearLabels() { for (const l of labels) l.el.remove(); labels.clear(); }
+
+// Labels are placed nearest first. One that would cover a label already
+// placed is hidden, so a busy scene shows a few readable labels instead of a
+// pile. Far labels shrink and fade. Labels you've asked for (the Lens ones)
+// win over ordinary signs.
 const v = new THREE.Vector3();
+const placed = [];
+const shown = [];
 export function updateLabels(camera) {
   const w = innerWidth, h = innerHeight;
+  shown.length = 0;
   for (const l of labels) {
     v.copy(l.pos);
-    const dist = v.distanceTo(camera.position);
+    l.dist = v.distanceTo(camera.position);
     v.project(camera);
-    const vis = l.show && v.z < 1 && dist < l.maxDist && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2;
-    l.el.style.display = vis ? '' : 'none';
-    if (vis) l.el.style.left = `${(v.x + 1) / 2 * w}px`, l.el.style.top = `${(1 - v.y) / 2 * h}px`;
+    const vis = l.show && v.z < 1 && l.dist < l.maxDist && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2;
+    if (!vis) { if (l.on !== false) { l.el.style.display = 'none'; l.on = false; } continue; }
+    l.sx = (v.x + 1) / 2 * w; l.sy = (1 - v.y) / 2 * h;
+    shown.push(l);
+  }
+  const lens = (l) => (l.el.classList.contains('lens') ? 0 : 1);
+  shown.sort((a, b) => lens(a) - lens(b) || a.dist - b.dist);
+  placed.length = 0;
+  for (const l of shown) {
+    if (l.on !== true) { l.el.style.display = ''; l.on = true; }
+    if (l._mh !== l._h || !l.w) { l.w = l.el.offsetWidth; l.ht = l.el.offsetHeight; l._mh = l._h; }
+    const k = Math.max(0.82, Math.min(1, 1.15 - l.dist / 40));
+    const bw = l.w * k / 2 + 3, bh = l.ht * k + 3;
+    const r = { x0: l.sx - bw, x1: l.sx + bw, y0: l.sy - bh, y1: l.sy };
+    const hit = placed.some((p) => r.x0 < p.x1 && r.x1 > p.x0 && r.y0 < p.y1 && r.y1 > p.y0);
+    if (hit) { l.el.style.opacity = '0'; continue; }
+    placed.push(r);
+    const fade = Math.min(1, (l.maxDist - l.dist) / (l.maxDist * 0.25));
+    l.el.style.opacity = fade.toFixed(2);
+    l.el.style.transform = `translate(${l.sx.toFixed(1)}px, ${l.sy.toFixed(1)}px) translate(-50%, -100%) scale(${k.toFixed(2)})`;
   }
 }
