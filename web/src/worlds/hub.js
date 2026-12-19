@@ -158,10 +158,13 @@ export function build(ctx) {
   // ── Prologue 1: the two bridges (First Law) ──
   const fast = add({ x: 24, z: -3, top: 0, w: 8.2, h: 0.25, d: 0.55, color: 0xb8863b });   // a narrow plank
   const sturdy = add({ x: 24, z: 3, top: 0, w: 8.2, h: 0.4, d: 2.6, color: 0x6c7a89 });    // wide deck
-  add({ x: 24, z: 1.75, top: 1.1, w: 8.2, h: 0.9, d: 0.15, color: 0x8a98a8 });             // rails
-  add({ x: 24, z: 4.25, top: 1.1, w: 8.2, h: 0.9, d: 0.15, color: 0x8a98a8 });
+  const rails = [1.75, 4.25].map((z) => add({ x: 24, z, top: 1.1, w: 8.2, h: 0.9, d: 0.15, color: 0x8a98a8 }));
   const gate = add({ x: 24, z: 3, top: 2.6, w: 0.3, h: 2.6, d: 2.4, color: 0xc0392b });     // slow safety gate
-  add({ x: 33, z: 0, top: 0, w: 10, h: 1, d: 12, color: 0x39424d });                        // the far island
+  const island = add({ x: 33, z: 0, top: 0, w: 10, h: 1, d: 12, color: 0x39424d });         // the far island
+  dress(fast.mesh, 'Plank');
+  dress(sturdy.mesh, 'Deck');
+  for (const r of rails) dress(r.mesh, 'Rail');
+  dress(gate.mesh, 'Gate');
   const consolePos = V(33, 0, 0);
   add({ x: 33, z: 0, top: 1.1, w: 1, h: 1.1, d: 0.6, color: 0x24303c });
   const screen = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.05), glow(0x4fe0ff, 1));
@@ -196,7 +199,8 @@ export function build(ctx) {
   interactables.push({ pos: consolePos, radius: 2.4, actions: { KeyE: { label: 'Use the console', fn: useConsole } } });
 
   // ── Prologue 2: the strange wall (Second Law) ──
-  add({ x: -11, z: -8, top: 3, w: 6, h: 3, d: 0.4, color: 0x8c6d4f });
+  const wall = add({ x: -11, z: -8, top: 3, w: 6, h: 3, d: 0.4, color: 0x8c6d4f });
+  dress(wall.mesh, 'Partition');
   ui.label('A strange wall', 'sign', V(-11, 3.6, -8));
   lensLabels.push(ui.label('Purpose: unknown', 'lens', V(-11, 2.4, -7.6)));
   const note = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.35), mat(0xf3ecd8));
@@ -249,6 +253,7 @@ export function build(ctx) {
   }
 
   floor(hallFloor, solids);   // after everything that stands on it is in place
+  floor(island, solids, { tile: 2 });
 
   const setLens = (on) => { for (const l of lensLabels) l.show = on; };
   setLens(state.lens);
