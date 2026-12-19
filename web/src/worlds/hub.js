@@ -3,7 +3,8 @@
 //   Keystone "law2": find out why the strange wall is there before removing it.
 // Doors lead to the worlds. In this stage only Cable Caverns (Chapter 3) is open.
 import * as THREE from 'three';
-import { box, mat, glow, moveTo, person } from '../build.js';
+import { box, boxGeo, mat, glow, moveTo, person } from '../build.js';
+import { atmosphere, dust, halo, halos } from '../look.js';
 
 export function build(ctx) {
   const { ui, state, save } = ctx;
@@ -14,16 +15,27 @@ export function build(ctx) {
   const add = (o) => { const s = box(group, o); solids.push(s); return s; };
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-  // ── Atmosphere ──
-  group.add(new THREE.HemisphereLight(0xb5d3ff, 0x2a2018, 1.5));
-  const sun = new THREE.DirectionalLight(0xfff1dc, 2.2);
-  sun.position.set(18, 30, 12);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, far: 100 });
-  group.add(sun);
-  ctx.scene.background = new THREE.Color(0x0e1620);
-  ctx.scene.fog = new THREE.Fog(0x0e1620, 35, 110);
+  // ── Atmosphere: a cool blue server hall under warm amber work lights ──
+  atmosphere(ctx, group, {
+    sky: [0x1a2a40, 0x142030, 0x0a0f16],
+    fog: [35, 110],
+    hemi: [0xb5d3ff, 0x3a2a1c, 1.1],
+    sun: { color: 0xffd9a8, intensity: 2.4, pos: [18, 30, 12], shadow: 45 },
+    rim: { color: 0x6fb6ff, intensity: 0.9, pos: [-20, 12, -30] },
+    lamps: [
+      { color: 0xffc98a, pos: [0, 12, 0], w: 14, h: 3 },
+      { color: 0x6fb6ff, pos: [-14, 4, -10], w: 4, h: 8 },
+      { color: 0x6fb6ff, pos: [14, 4, -10], w: 4, h: 8 },
+    ],
+    envIntensity: 0.7,
+  });
+  const drift = dust(group, { count: 140, box: [40, 6, 42], centre: [0, 3, -9], color: 0xffe2b8, size: 0.1 });
+  // Warm work lamps hanging over the hall (bright panels, no real lights).
+  for (const z of [-22, -9, 4]) {
+    const lamp = new THREE.Mesh(boxGeo(6, 0.12, 0.6), glow(0xffd29a, 1.6));
+    lamp.position.set(0, 4.6, z); group.add(lamp);
+    lamp.add(halo(0xffc98a, 5, 0.25));
+  }
 
   // ── Floor, walls and the trench ──
   add({ x: 0, z: -9, top: 0, w: 40, h: 1, d: 42, color: 0x4a5561 });           // main hall floor (x -20..20, z -30..12)
@@ -43,21 +55,54 @@ export function build(ctx) {
   }
 
   // ── Rack rows with blinking lights ──
-  const leds = [];
-  const ledMats = [glow(0x5be37d, 2), glow(0x4fe0ff, 2), glow(0xffc94a, 2)];
+  // The racks are solid for walking into, but drawn as one instanced mesh, and
+  // all the LEDs as one more: two draw calls instead of a couple of hundred.
+  const rackSpots = [];
+  const ledPos = [];
+  const ledCol = [];
+  const LED_COLORS = [0x5be37d, 0x4fe0ff, 0xffc94a].map((c) => new THREE.Color(c));
   const rackRow = (x, z0, z1, facing) => {
     for (let z = z0; z <= z1; z += 1.3) {
-      add({ x, z, top: 2.4, w: 1.1, h: 2.4, d: 1.2, color: 0x1c222b });
+      const r = add({ x, z, top: 2.4, w: 1.1, h: 2.4, d: 1.2, color: 0x1c222b });
+      r.mesh.visible = false;
+      rackSpots.push(r.mesh.position.clone());
       for (let k = 0; k < 5; k++) {
-        const led = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.08), ledMats[(k + Math.round(z)) % 3]);
-        led.position.set(x + facing * 0.56, 0.5 + k * 0.38, z - 0.3 + (k % 3) * 0.25);
-        group.add(led); leds.push(led);
+        ledPos.push(x + facing * 0.57, 0.5 + k * 0.38, z - 0.3 + (k % 3) * 0.25);
+        const c = LED_COLORS[(((k + Math.round(z)) % 3) + 3) % 3];
+        ledCol.push(c.r, c.g, c.b);
       }
     }
   };
   rackRow(-17.5, -26, -2, 1);
   rackRow(-17.5, 2, 10, 1);
   rackRow(16, -26, -10, -1);
+  const racks = new THREE.InstancedMesh(boxGeo(1.1, 2.4, 1.2), mat(0x1c222b, { vertexColors: true, metalness: 0.6, roughness: 0.45 }), rackSpots.length);
+  rackSpots.forEach((p, i) => racks.setMatrixAt(i, new THREE.Matrix4().setPosition(p)));
+  racks.castShadow = true; racks.receiveShadow = true;
+  group.add(racks);
+  const ledGeo = new THREE.BoxGeometry(0.04, 0.05, 0.08);
+  const leds = new THREE.InstancedMesh(ledGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), ledPos.length / 3);
+  const ledOn = new Float32Array(ledCol);
+  for (let i = 0; i < leds.count; i++) {
+    leds.setMatrixAt(i, new THREE.Matrix4().setPosition(ledPos[i * 3], ledPos[i * 3 + 1], ledPos[i * 3 + 2]));
+    leds.setColorAt(i, new THREE.Color(ledCol[i * 3], ledCol[i * 3 + 1], ledCol[i * 3 + 2]).multiplyScalar(2));
+  }
+  group.add(leds);
+  const ledGlow = halos(ledPos, ledCol, 0.45);
+  group.add(ledGlow);
+  const dimmed = new THREE.Color(0.06, 0.06, 0.06);
+  const lit = new THREE.Color();
+  function blink(t) {
+    const hc = ledGlow.geometry.attributes.color;
+    for (let i = 0; i < leds.count; i++) {
+      const on = Math.sin(t * (2 + (i % 7)) + i) > -0.3;
+      leds.setColorAt(i, on ? lit.setRGB(ledOn[i * 3] * 2, ledOn[i * 3 + 1] * 2, ledOn[i * 3 + 2] * 2) : dimmed);
+      const k = on ? 1 : 0;
+      hc.setXYZ(i, ledOn[i * 3] * k, ledOn[i * 3 + 1] * k, ledOn[i * 3 + 2] * k);
+    }
+    leds.instanceColor.needsUpdate = true;
+    hc.needsUpdate = true;
+  }
   // Overhead cable trays.
   for (const x of [-17.5, 16]) {
     const tray = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.12, 40), mat(0x5a6470));
@@ -189,7 +234,8 @@ export function build(ctx) {
   setLens(state.lens);
 
   function update(dt, t) {
-    for (let i = 0; i < leds.length; i++) leds[i].visible = Math.sin(t * (2 + (i % 7)) + i) > -0.3;
+    blink(t);
+    drift(t);
     gilly.rotation.y = -0.6 + Math.sin(t * 0.7) * 0.2;
     // The safety gate opens slowly when you stand near it, and closes behind you.
     const p = ctx.player.pos;

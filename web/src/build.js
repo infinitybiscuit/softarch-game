@@ -3,20 +3,46 @@
 // its axis-aligned bounding box, and how far it moved this frame (delta),
 // so the player can ride along on moving platforms.
 import * as THREE from 'three';
+import { halo } from './look.js';
 
+// Materials and box shapes are shared, so a world with a hundred racks
+// asks the GPU to switch materials a handful of times, not a hundred.
+// Don't change a shared material's colour or opacity in place: make your own.
 const mats = new Map();
 export function mat(color, opts = {}) {
   const key = color + JSON.stringify(opts);
   if (!mats.has(key)) mats.set(key, new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.85, metalness: 0.05, ...opts }));
   return mats.get(key);
 }
+const glows = new Map();
 export function glow(color, intensity = 1.4) {
-  return new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: intensity, roughness: 0.6 });
+  const key = color + ':' + intensity;
+  if (!glows.has(key)) glows.set(key, new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: intensity, roughness: 0.6 }));
+  return glows.get(key);
+}
+
+// Box shapes with a little shading baked in: darker at the bottom, as if
+// light struggles to reach the floor. Cheap stand-in for ambient occlusion.
+const boxes = new Map();
+export function boxGeo(w, h, d) {
+  const key = `${w},${h},${d}`;
+  if (boxes.has(key)) return boxes.get(key);
+  const g = new THREE.BoxGeometry(w, h, d);
+  const p = g.attributes.position;
+  const col = new Float32Array(p.count * 3);
+  const dark = Math.min(0.45, 0.12 * h);   // tall things get more shading than thin slabs
+  for (let i = 0; i < p.count; i++) {
+    const k = 1 - dark * (0.5 - p.getY(i) / h);   // 1 at the top, (1 - dark) at the bottom
+    col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = k;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  boxes.set(key, g);
+  return g;
 }
 
 // A box whose TOP surface is at `top`. Returns a solid.
-export function box(group, { x = 0, z = 0, top = 0, w = 1, h = 1, d = 1, color = 0x445566, material, shadow = true, solid = true }) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material || mat(color));
+export function box(group, { x = 0, z = 0, top = 0, w = 1, h = 1, d = 1, color = 0x445566, material, shadow = true, solid = true, look = {} }) {
+  const mesh = new THREE.Mesh(boxGeo(w, h, d), material || mat(color, { vertexColors: true, ...look }));
   mesh.position.set(x, top - h / 2, z);
   mesh.castShadow = shadow; mesh.receiveShadow = true;
   group.add(mesh);
@@ -47,8 +73,9 @@ export function keystoneMesh() {
   const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), new THREE.MeshStandardMaterial({ color: 0xffc94a, emissive: 0xffa800, emissiveIntensity: 0.9, flatShading: true, metalness: 0.4, roughness: 0.3 }));
   gem.scale.y = 1.4;
   g.add(gem);
-  const light = new THREE.PointLight(0xffc94a, 6, 7);
-  g.add(light);
+  // A halo instead of a real light: adding lights mid-game makes three.js
+  // rebuild its shaders, which shows up as a stutter on phones.
+  g.add(halo(0xffc94a, 3.2, 0.9));
   return g;
 }
 
