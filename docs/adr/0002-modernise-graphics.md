@@ -1,6 +1,6 @@
 # ADR 0002: Modernising the graphics for iPhone 15 / Galaxy S25 class phones
 
-- Status: Proposed
+- Status: Accepted (Tim chose "art pipeline, then WebGPU trial", 2026-12-19)
 - Date: 2026-12-19
 - Deciders: Tim (owner), Claude (implementation)
 - Builds on: [ADR 0001](0001-phone-first-graphics.md)
@@ -65,7 +65,7 @@ Every one of those is possible in three.js today. The stack is not the bottlenec
 ### D. PlayCanvas, or a native engine (Unity, Godot) exported to the web
 - **Pros:** editors, mobile tuning (PlayCanvas), rich tooling (Unity/Godot). **Cons:** full rewrite; cloud editor or binary project files that Claude can't easily work with in this repo; big downloads and iOS memory risk for native engines; breaks the "no build step" rule.
 
-## Proposed decision
+## Decision
 
 **Option B, done in stages so each stage pays off on its own:**
 
