@@ -11,8 +11,9 @@ import { createRenderer, frameStats } from './renderer.js';
 import * as perf from './perf.js';
 import * as hub from './worlds/hub.js';
 import * as caverns from './worlds/caverns.js';
+import * as observatory from './worlds/observatory.js';
 
-const WORLDS = { hub, caverns };
+const WORLDS = { hub, observatory, caverns };
 const SAVE_KEY = 'softarch-keystone-v1';
 
 // ── Saved progress ──
@@ -61,6 +62,8 @@ const player = new Player(scene);
 const fill = new THREE.DirectionalLight(0xfff4e6, 0.7);
 scene.add(fill, fill.target);
 const cam = { yaw: 0, pitch: 0.42, dist: 8, target: new THREE.Vector3() };
+// A world can take the camera for a moment (looking through a telescope, say): set view.on.
+const view3 = { on: false, pos: new THREE.Vector3(), look: new THREE.Vector3() };
 
 // ── Worlds ──
 let world = null;
@@ -126,7 +129,7 @@ function addDebt(n, why) {
 const touchBtns = [...document.querySelectorAll('#tbtns button')]
   .filter((b) => ['KeyE', 'KeyF', 'KeyX'].includes(b.dataset.key))
   .map((b) => { b.dataset.text = b.textContent; return [b.dataset.key, b]; });
-const ctx = { touch: input.isTouch, THREE, renderer, scene, ui, state, save, goto, spawnKeystone, award, addDebt, player, camera };
+const ctx = { touch: input.isTouch, THREE, renderer, scene, ui, state, save, goto, spawnKeystone, award, addDebt, player, camera, cam, view: view3 };
 
 // ── The loop ──
 const clock = new THREE.Timer();
@@ -237,6 +240,7 @@ function frame() {
   camDist += (dist - camDist) * Math.min(1, dt * (dist < camDist ? 20 : 4));
   camera.position.copy(ray.direction).multiplyScalar(camDist).add(cam.target);
   camera.lookAt(cam.target);
+  if (view3.on) { camera.position.copy(view3.pos); camera.lookAt(view3.look); }
   fill.position.copy(camera.position).addScaledVector(camera.up, 3);
   fill.target.position.copy(cam.target);
 

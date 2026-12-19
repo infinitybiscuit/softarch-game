@@ -60,6 +60,38 @@ class Prop:
         bmesh.ops.translate(tmp, vec=Vector(centre), verts=tmp.verts)
         self._merge(tmp, color)
 
+    def beam(self, p0, p1, w, color, h=None):
+        """A square-section bar from point p0 to point p1 (for legs, chains and braces)."""
+        a, b = Vector(p0), Vector(p1)
+        d = b - a
+        tmp = bmesh.new()
+        bmesh.ops.create_cube(tmp, size=1.0)
+        bmesh.ops.scale(tmp, vec=Vector((w, h or w, d.length)), verts=tmp.verts)
+        rot = Vector((0, 0, 1)).rotation_difference(d.normalized()).to_matrix()
+        bmesh.ops.rotate(tmp, verts=tmp.verts, cent=Vector((0, 0, 0)), matrix=rot)
+        bmesh.ops.translate(tmp, vec=(a + b) / 2, verts=tmp.verts)
+        self._merge(tmp, color)
+
+    def frustum(self, r1, r2, depth, centre, color, segs=12, spin=0.0):
+        """A cone with its top cut off: r1 at the bottom, r2 at the top. segs=4 gives a square one."""
+        from mathutils import Matrix
+        tmp = bmesh.new()
+        bmesh.ops.create_cone(tmp, cap_ends=True, segments=segs, radius1=r1, radius2=r2, depth=depth)
+        if spin:
+            bmesh.ops.rotate(tmp, verts=tmp.verts, cent=Vector((0, 0, 0)), matrix=Matrix.Rotation(spin, 3, 'Z'))
+        bmesh.ops.translate(tmp, vec=Vector(centre), verts=tmp.verts)
+        self._merge(tmp, color)
+
+    def dome(self, r, centre, color, segs=16, rings=8, squash=1.0):
+        """The top half of a sphere, sitting on its flat side."""
+        tmp = bmesh.new()
+        bmesh.ops.create_uvsphere(tmp, u_segments=segs, v_segments=rings, radius=r)
+        bmesh.ops.delete(tmp, geom=[v for v in tmp.verts if v.co.z < -1e-4], context='VERTS')
+        for v in tmp.verts:
+            v.co.z *= squash
+        bmesh.ops.translate(tmp, vec=Vector(centre), verts=tmp.verts)
+        self._merge(tmp, color)
+
     def _merge(self, tmp, color):
         me = bpy.data.meshes.new('tmp')
         tmp.to_mesh(me)
@@ -285,9 +317,363 @@ def partition():
     return p.build(rough=0.75, metal=0.1)
 
 
+# ── The Observatory (Chapter 2) ──
+# Props marked "placed by hand" are not centred on a collision box: the game
+# puts them at a known origin, written in each docstring.
+STONE, STONE_D, STONE_L, MORTAR = 0x7a7166, 0x5a534b, 0x958b7e, 0x4a443d
+BRASS, BRASS_D, IRON, WOOD, WOOD_D = 0xc9a24a, 0x8a6a2a, 0x2e3238, 0x8a5f38, 0x5e3e22
+WARM = 0xffd27a
+
+
+def tower():
+    """The observatory tower: an 8 x 8 stone block, 4 tall, with a parapet round its roof.
+
+    Placed by hand: the origin is the centre of the 8 x 8 x 4 body, so the roof is at
+    z = +2 and the parapet stands above it. The parapet has a gap on the east side
+    (+x, y = 1.2 .. 3.0) where the outside stair arrives. Front door on the south (-y).
+    """
+    p = Prop('Tower')
+    W, H = 8.0, 4.0
+    p.box((W - 0.1, W - 0.1, H), (0, 0, 0), STONE, 0.04)
+    for i in range(8):                                                           # stone courses
+        z = -H / 2 + 0.25 + i * 0.5
+        p.box((W + 0.02, W + 0.02, 0.04), (0, 0, z), MORTAR, 0.0)
+    for sx in (-1, 1):                                                           # corner quoins
+        for sy in (-1, 1):
+            for i in range(8):
+                long = i % 2 == 0
+                p.box((0.9 if long else 0.6, 0.6 if long else 0.9, 0.46), (sx * (W / 2 - (0.4 if long else 0.25)), sy * (W / 2 - (0.25 if long else 0.4)), -H / 2 + 0.25 + i * 0.5), STONE_L, 0.0)
+    p.box((W + 0.3, W + 0.3, 0.18), (0, 0, -H / 2 + 0.09), STONE_D, 0.03)       # plinth
+    p.box((W + 0.24, W + 0.24, 0.16), (0, 0, H / 2 - 0.12), STONE_L, 0.03)       # cornice
+    for i in range(4):                                                           # roof paving, 2 m flags
+        for j in range(4):
+            p.box((1.94, 1.94, 0.02), (-W / 2 + 1 + i * 2, -W / 2 + 1 + j * 2, H / 2 + 0.005), STONE_L if (i + j) % 2 else STONE, 0.0)
+    # Tall arched windows, lit warm from inside, on three faces.
+    def window(x, y, along_x):
+        sx, sy = (1.0, 0.12) if along_x else (0.12, 1.0)
+        p.box((sx + (0.3 if along_x else 0.06), sy + (0.06 if along_x else 0.3), 1.7), (x, y, 0.3), STONE_D, 0.02)
+        p.box((sx * 0.8 if along_x else 0.14, 0.14 if along_x else sy * 0.8, 1.4), (x, y, 0.25), WARM, 0.0)
+        p.box((0.06 if along_x else 0.16, 0.16 if along_x else 0.06, 1.4), (x, y, 0.25), IRON, 0.0)   # mullion
+    for x in (-2.2, 2.2):
+        window(x, W / 2, True)
+        window(x, -W / 2, True)
+    window(-W / 2, -2.0, False)
+    window(-W / 2, 2.0, False)
+    window(W / 2, -2.4, False)
+    # Front door on the south face.
+    p.box((1.6, 0.2, 2.4), (0, -W / 2 - 0.02, -H / 2 + 1.2), STONE_D, 0.03)
+    p.box((1.2, 0.12, 2.1), (0, -W / 2 - 0.06, -H / 2 + 1.05), WOOD_D, 0.01)
+    for i in range(4):
+        p.box((0.04, 0.14, 2.0), (-0.45 + i * 0.3, -W / 2 - 0.08, -H / 2 + 1.0), WOOD, 0.0)
+    p.cyl(0.05, 0.08, (0.4, -W / 2 - 0.14, -H / 2 + 1.0), BRASS, axis='Y', segs=8)
+    # Parapet round the roof, with a gap for the stair on the east side.
+    PH, PT = 0.7, 0.3
+    z = H / 2 + PH / 2
+    for sy in (-1, 1):
+        p.box((W, PT, PH), (0, sy * (W / 2 - PT / 2), z), STONE_L, 0.04)
+    p.box((PT, W, PH), (-W / 2 + PT / 2, 0, z), STONE_L, 0.04)
+    p.box((PT, 4 + 1.2, PH), (W / 2 - PT / 2, -4 + (4 + 1.2) / 2, z), STONE_L, 0.04)   # east, south of the gap
+    p.box((PT, 1.0, PH), (W / 2 - PT / 2, 3.5, z), STONE_L, 0.04)                     # east, north of the gap
+    for i in range(9):                                                           # merlon caps
+        for sy in (-1, 1):
+            p.box((0.5, PT + 0.08, 0.12), (-W / 2 + 0.25 + i * 0.94, sy * (W / 2 - PT / 2), H / 2 + PH + 0.06), STONE, 0.02)
+    return p.build(rough=0.9, metal=0.0)
+
+
+def dome_hut():
+    """The little domed room on the roof, 3 x 3. Placed by hand: origin at the centre of its base."""
+    p = Prop('Dome')
+    p.cyl(1.42, 1.5, (0, 0, 0.75), STONE, segs=16)
+    p.cyl(1.5, 0.14, (0, 0, 1.5), STONE_L, segs=16)
+    p.cyl(1.5, 0.12, (0, 0, 0.06), STONE_D, segs=16)
+    p.dome(1.42, (0, 0, 1.55), 0x9fb3c4, segs=20, rings=10)
+    for i in range(10):                                                          # copper ribs
+        a = i / 10 * math.tau
+        for k in range(4):
+            t0, t1 = k / 4 * math.pi / 2, (k + 1) / 4 * math.pi / 2
+            p.beam((1.44 * math.cos(t0) * math.cos(a), 1.44 * math.cos(t0) * math.sin(a), 1.55 + 1.44 * math.sin(t0)),
+                   (1.44 * math.cos(t1) * math.cos(a), 1.44 * math.cos(t1) * math.sin(a), 1.55 + 1.44 * math.sin(t1)), 0.05, 0x6f8799)
+    p.box((0.5, 1.6, 1.0), (0, 0.95, 2.35), IRON, 0.02, rot_z=0)                 # the slit, facing north (+y)
+    p.cyl(0.16, 1.2, (0, 1.3, 2.6), BRASS, axis='Y', segs=10)                    # a big telescope poking out
+    p.box((1.0, 0.1, 1.3), (0, -1.43, 0.65), WOOD_D, 0.01)                       # door
+    p.box((1.0, 0.04, 0.5), (0, -1.47, 1.1), WARM, 0.0)                          # lit transom
+    return p.build(rough=0.6, metal=0.35)
+
+
+def stair():
+    """The outside stair up the tower: 13 steps of 4/13 m and a 1.6 m landing, 1.6 wide.
+
+    Placed by hand: origin on the ground at the middle of the bottom step's front
+    edge. It climbs towards +y (north in the game).
+    """
+    p = Prop('Stair')
+    W, RISE, RUN, N = 1.6, 4 / 13, 0.65, 13
+    for i in range(N):
+        depth = RUN if i < N - 1 else 1.6
+        y0 = i * RUN
+        top = (i + 1) * RISE
+        p.box((W, depth, 0.12), (0, y0 + depth / 2, top - 0.06), STONE_L, 0.02)     # tread
+        p.box((W - 0.04, depth, top - 0.12), (0, y0 + depth / 2, (top - 0.12) / 2), STONE, 0.0)
+        p.box((W + 0.02, 0.04, 0.04), (0, y0 + 0.02, top - 0.12), MORTAR, 0.0)       # nosing shadow
+    end = (N - 1) * RUN + 1.6
+    for k in range(N):                                                           # iron balustrade on the outer side
+        y = k * RUN + RUN / 2
+        p.box((0.05, 0.05, 0.95), (W / 2 - 0.05, y, (k + 1) * RISE + 0.47), IRON, 0.0)
+    p.beam((W / 2 - 0.05, 0, RISE + 0.95), (W / 2 - 0.05, (N - 1) * RUN, N * RISE + 0.95), 0.07, BRASS_D)
+    p.beam((W / 2 - 0.05, (N - 1) * RUN, N * RISE + 0.95), (W / 2 - 0.05, end, N * RISE + 0.95), 0.07, BRASS_D)
+    p.box((0.05, 0.05, 0.95), (W / 2 - 0.05, end - 0.05, N * RISE + 0.47), IRON, 0.0)
+    return p.build(rough=0.85, metal=0.1)
+
+
+def telescope():
+    """A brass telescope on a tripod, 0.9 x 0.9 x 1.7, looking along +x and a little up."""
+    p = Prop('Telescope')
+    top = (0, 0, 0.2)
+    for k in range(3):
+        a = k / 3 * math.tau + math.pi / 3
+        p.beam(top, (0.42 * math.cos(a), 0.42 * math.sin(a), -0.85), 0.05, WOOD)
+        p.beam((0.21 * math.cos(a), 0.21 * math.sin(a), -0.35), (0.21 * math.cos(a + math.tau / 3), 0.21 * math.sin(a + math.tau / 3), -0.35), 0.025, BRASS_D)
+        p.cyl(0.04, 0.04, (0.42 * math.cos(a), 0.42 * math.sin(a), -0.83), IRON, segs=6)
+    p.cyl(0.09, 0.14, (0, 0, 0.25), BRASS_D, segs=10)                            # mount
+    p.box((0.12, 0.2, 0.2), (0, 0, 0.38), IRON, 0.02)                            # fork
+    tilt = math.radians(14)
+    def along(t, z0=0.5):
+        return (t * math.cos(tilt), 0, z0 + t * math.sin(tilt))
+    p.beam(along(-0.45), along(0.45), 0.18, BRASS)                               # main tube
+    p.beam(along(0.42), along(0.47), 0.24, BRASS_D)                              # dew cap ring
+    p.beam(along(0.0), along(0.04), 0.22, BRASS_D)                               # middle ring
+    p.beam(along(-0.45), along(-0.6), 0.07, IRON)                                # eyepiece
+    p.beam(along(0.47), along(0.475), 0.15, 0x9fd8ff)                            # lens glass
+    p.beam((0.05, 0, 0.62), (0.3, 0, 0.68), 0.04, BRASS_D)                       # finder scope
+    return p.build(rough=0.35, metal=0.75)
+
+
+def tablet():
+    """A decision slate, 0.6 wide, 0.12 thick, 0.8 tall, with brass corners."""
+    p = Prop('Tablet')
+    W, D, H = 0.6, 0.12, 0.8
+    p.box((W - 0.04, D, H - 0.04), (0, 0, 0), 0x3a4048, 0.03)
+    for sy in (-1, 1):
+        for i in range(4):                                                       # chalk lines
+            p.box((0.36 - (i % 2) * 0.1, 0.005, 0.025), (-0.04 + (i % 2) * 0.05, sy * (D / 2 + 0.002), 0.18 - i * 0.12), 0xd8dde3, 0.0)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            p.box((0.1, D + 0.02, 0.1), (sx * (W / 2 - 0.05), 0, sz * (H / 2 - 0.05)), BRASS, 0.01)
+    p.box((W, D + 0.03, 0.05), (0, 0, -H / 2 + 0.025), WOOD_D, 0.01)
+    return p.build(rough=0.7, metal=0.2)
+
+
+def weight():
+    """A cast-iron weight with a handle, 0.55 x 0.55 x 0.5."""
+    p = Prop('Weight')
+    p.frustum(0.38, 0.27, 0.36, (0, 0, -0.07), 0x3a3f46, segs=4, spin=math.pi / 4)
+    p.frustum(0.39, 0.39, 0.05, (0, 0, -0.225), 0x2a2e33, segs=4, spin=math.pi / 4)
+    p.box((0.3, 0.3, 0.03), (0, 0, 0.12), BRASS_D, 0.0)
+    for sx in (-1, 1):
+        p.beam((sx * 0.13, 0, 0.11), (sx * 0.09, 0, 0.25), 0.05, IRON)
+    p.beam((-0.1, 0, 0.24), (0.1, 0, 0.24), 0.06, IRON)
+    return p.build(rough=0.55, metal=0.6)
+
+
+def scale_stand():
+    """The balance's base and pillar. Placed by hand: origin on the ground under the pivot (pivot at z = 3.4)."""
+    p = Prop('ScaleStand')
+    p.box((2.0, 1.2, 0.3), (0, 0, 0.15), STONE_D, 0.04)
+    p.box((1.4, 0.9, 0.3), (0, 0, 0.45), STONE, 0.04)
+    p.cyl(0.2, 2.8, (0, 0, 2.0), BRASS_D, segs=12)
+    for z in (0.75, 1.8, 2.9):
+        p.cyl(0.26, 0.1, (0, 0, z), BRASS, segs=12)
+    p.box((0.2, 0.5, 0.5), (0, 0, 3.3), BRASS, 0.03)                             # pivot block
+    # A half-moon dial above the pivot that the beam's pointer sweeps across.
+    for i in range(11):
+        a = math.radians(-35 + i * 7)
+        r = 0.95
+        p.box((0.04, 0.03, 0.14 if i % 5 else 0.22), (r * math.sin(a), -0.2, 3.4 + r * math.cos(a)), 0x1c1f24, 0.0, rot_z=0)
+    p.box((1.3, 0.04, 0.5), (0, -0.18, 4.25), 0xe9dcc0, 0.02)
+    p.beam((0, -0.15, 3.4), (0, -0.15, 4.0), 0.05, BRASS_D)
+    return p.build(rough=0.45, metal=0.6)
+
+
+def scale_beam():
+    """The balance beam, 5.2 long. Placed by hand: origin at the pivot. Pans hang from x = +-2.5."""
+    p = Prop('ScaleBeam')
+    p.box((5.2, 0.16, 0.22), (0, 0, 0), BRASS, 0.04)
+    p.frustum(0.14, 0.05, 0.25, (0, 0, 0.2), BRASS, segs=8)
+    p.beam((0, -0.12, 0.0), (0, -0.12, 0.9), 0.05, 0xc0392b)                     # pointer
+    for sx in (-1, 1):
+        p.cyl(0.1, 0.24, (sx * 2.5, 0, 0), BRASS_D, axis='Y', segs=10)
+        p.frustum(0.16, 0.16, 0.3, (sx * 2.65, 0, 0), BRASS, segs=8)
+    p.cyl(0.07, 0.4, (0, 0, 0), IRON, axis='Y', segs=8)                          # axle
+    return p.build(rough=0.35, metal=0.8)
+
+
+def scale_pan():
+    """One hanging pan. Placed by hand: origin at the hook, the dish's top surface at z = -1.78."""
+    p = Prop('ScalePan')
+    for k in range(4):
+        a = k / 4 * math.tau + math.pi / 4
+        p.beam((0, 0, -0.08), (0.8 * math.cos(a), 0.8 * math.sin(a), -1.72), 0.03, IRON)
+    p.cyl(0.08, 0.12, (0, 0, -0.06), BRASS_D, segs=8)
+    p.frustum(0.6, 0.95, 0.16, (0, 0, -1.86), BRASS, segs=20)
+    p.cyl(0.9, 0.02, (0, 0, -1.79), BRASS_D, segs=20)
+    return p.build(rough=0.35, metal=0.8)
+
+
+def lever():
+    """A brass lever on a pedestal, 0.8 x 0.6 x 1.2."""
+    p = Prop('Lever')
+    p.box((0.8, 0.6, 0.7), (0, 0, -0.25), STONE, 0.04)
+    p.box((0.7, 0.5, 0.06), (0, 0, 0.12), BRASS_D, 0.01)
+    p.box((0.12, 0.4, 0.06), (0, 0, 0.15), IRON, 0.0)                            # slot
+    p.beam((0, 0, 0.15), (0, 0.15, 0.55), 0.06, BRASS)
+    p.cyl(0.08, 0.1, (0, 0.17, 0.58), 0xc0392b, segs=10)
+    p.box((0.5, 0.02, 0.24), (0, -0.31, -0.05), 0xe9dcc0, 0.0)                    # brass plate label
+    return p.build(rough=0.5, metal=0.5)
+
+
+def draft_table():
+    """The architect's drafting table, 2.0 x 1.1 x 1.2, with a tilted board, plans and a lamp."""
+    p = Prop('DraftTable')
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.beam((sx * 0.85, sy * 0.45, -0.6), (sx * 0.8, sy * 0.4, 0.2), 0.07, WOOD_D)
+    p.box((1.8, 0.9, 0.06), (0, 0, -0.35), WOOD_D, 0.01)                         # shelf
+    p.box((0.5, 0.4, 0.08), (-0.4, 0, -0.28), 0xe9dcc0, 0.0)                     # rolled plans on the shelf
+    p.cyl(0.05, 0.7, (0.3, 0.1, -0.28), 0x9fc3e6, axis='X', segs=8)
+    p.cyl(0.05, 0.7, (0.3, -0.1, -0.28), 0xe9dcc0, axis='X', segs=8)
+    tilt = math.radians(20)
+    def board(y, z):  # a point on the tilted board, front edge low (-y)
+        return (0, y * math.cos(tilt), 0.3 + y * math.sin(tilt) + z)
+    # The board itself: build it from a flat box, tilted round x.
+    from mathutils import Matrix
+    tmp = bmesh.new()
+    bmesh.ops.create_cube(tmp, size=1.0)
+    bmesh.ops.scale(tmp, vec=Vector((1.9, 1.0, 0.05)), verts=tmp.verts)
+    bmesh.ops.rotate(tmp, verts=tmp.verts, cent=Vector((0, 0, 0)), matrix=Matrix.Rotation(tilt, 3, 'X'))
+    bmesh.ops.translate(tmp, vec=Vector((0, 0, 0.32)), verts=tmp.verts)
+    p._merge(tmp, 0xe8e2d4)
+    tmp = bmesh.new()
+    bmesh.ops.create_cube(tmp, size=1.0)
+    bmesh.ops.scale(tmp, vec=Vector((1.3, 0.7, 0.01)), verts=tmp.verts)
+    bmesh.ops.rotate(tmp, verts=tmp.verts, cent=Vector((0, 0, 0)), matrix=Matrix.Rotation(tilt, 3, 'X'))
+    bmesh.ops.translate(tmp, vec=Vector((-0.1, 0.02, 0.36)), verts=tmp.verts)
+    p._merge(tmp, 0x2f6db5)                                                      # a blueprint
+    for i in range(5):                                                           # white lines on the blueprint
+        y = -0.25 + i * 0.12
+        a, b = board(y, 0.07), board(y, 0.07)
+        p.beam((-0.65, a[1], a[2]), (0.45, b[1], b[2]), 0.012, 0xd8e8ff)
+    p.beam((-0.2, board(-0.3, 0.07)[1], board(-0.3, 0.07)[2]), (-0.2, board(0.3, 0.07)[1], board(0.3, 0.07)[2]), 0.012, 0xd8e8ff)
+    p.beam((0.85, 0.45, 0.4), (0.85, 0.45, 1.0), 0.04, IRON)                     # lamp arm
+    p.beam((0.85, 0.45, 1.0), (0.55, 0.2, 0.95), 0.04, IRON)
+    p.frustum(0.12, 0.05, 0.14, (0.55, 0.2, 0.88), 0x2e7d5b, segs=10)
+    p.cyl(0.05, 0.02, (0.55, 0.2, 0.8), WARM, segs=8)
+    return p.build(rough=0.7, metal=0.1)
+
+
+def workbench():
+    """The developers' workbench, 2.4 x 1.0 x 0.95, with a vice, tools and a laptop."""
+    p = Prop('Workbench')
+    p.box((2.4, 1.0, 0.1), (0, 0, 0.42), WOOD, 0.02)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.box((0.1, 0.1, 0.85), (sx * 1.1, sy * 0.42, -0.05), WOOD_D, 0.01)
+        p.box((0.1, 0.84, 0.08), (sx * 1.1, 0, -0.3), WOOD_D, 0.0)
+    p.box((2.2, 0.08, 0.08), (0, 0.42, -0.3), WOOD_D, 0.0)
+    p.box((2.2, 0.9, 0.04), (0, 0, -0.38), WOOD_D, 0.0)                           # lower shelf
+    p.box((0.5, 0.3, 0.2), (-0.6, 0.1, -0.26), 0xc0392b, 0.02)                   # toolbox
+    p.box((0.3, 0.3, 0.18), (0.95, -0.38, 0.55), IRON, 0.02)                     # vice
+    p.box((0.06, 0.4, 0.04), (0.95, -0.55, 0.55), 0x9aa3ad, 0.0)
+    p.box((0.55, 0.38, 0.02), (-0.1, -0.05, 0.48), 0x2a2d33, 0.005)               # laptop base
+    p.box((0.55, 0.02, 0.36), (-0.1, 0.14, 0.66), 0x2a2d33, 0.005)               # laptop lid
+    p.box((0.5, 0.005, 0.3), (-0.1, 0.128, 0.66), 0x5be37d, 0.0)                 # green code on screen
+    for i in range(5):
+        p.box((0.3 - (i % 3) * 0.06, 0.004, 0.02), (-0.2 + (i % 3) * 0.03, 0.125, 0.76 - i * 0.05), 0x1c3a26, 0.0)
+    p.box((2.4, 0.06, 0.6), (0, 0.5, 0.75), 0x6b5a46, 0.01)                       # pegboard
+    for i, c in enumerate((0x9aa3ad, 0xf2c230, 0x9aa3ad, 0x3b7bd4, 0x9aa3ad)):
+        p.box((0.06, 0.04, 0.3), (-0.9 + i * 0.4, 0.46, 0.78), c, 0.01)           # tools on hooks
+    return p.build(rough=0.8, metal=0.1)
+
+
+def fix_board():
+    """The ticket board on the roof, 2.4 x 0.2 x 2.2: two posts and a cork panel full of notes."""
+    p = Prop('FixBoard')
+    for sx in (-1, 1):
+        p.box((0.12, 0.12, 2.2), (sx * 1.1, 0, 0), WOOD_D, 0.02)
+    p.box((2.0, 0.08, 1.2), (0, 0, 0.35), 0xa77b4f, 0.02)                        # cork
+    p.box((2.1, 0.1, 0.08), (0, 0, 0.98), WOOD_D, 0.01)
+    p.box((2.1, 0.1, 0.08), (0, 0, -0.28), WOOD_D, 0.01)
+    notes = [(-0.6, 0.55, 0xf3ecd8), (-0.15, 0.6, 0xfff1a8), (0.45, 0.5, 0xf3ecd8), (-0.55, 0.1, 0xbfe3ff), (0.1, 0.12, 0xf3ecd8), (0.6, 0.05, 0xffc0b0)]
+    for x, z, c in notes:
+        p.box((0.36, 0.01, 0.3), (x, -0.045, z), c, 0.0)
+        p.cyl(0.02, 0.02, (x, -0.055, z + 0.12), 0xc0392b, axis='Y', segs=6)
+    p.box((0.5, 0.012, 0.4), (0.0, -0.05, 0.5), 0xff6b4a, 0.0)                   # the urgent ticket
+    return p.build(rough=0.85, metal=0.0)
+
+
+def stall():
+    """The lamp seller's stall. Placed by hand: origin on the ground at the middle of the counter.
+
+    Counter 3 x 1.2 x 1.1, front (where customers stand) towards -y. Striped awning on four posts.
+    """
+    p = Prop('Stall')
+    p.box((3.0, 1.2, 1.0), (0, 0, 0.5), WOOD, 0.03)
+    p.box((3.1, 1.3, 0.1), (0, 0, 1.05), WOOD_D, 0.02)                            # counter top
+    for i in range(6):
+        p.box((0.04, 0.02, 0.85), (-1.25 + i * 0.5, -0.61, 0.5), WOOD_D, 0.0)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.box((0.1, 0.1, 2.7), (sx * 1.45, sy * 0.55, 1.35), WOOD_D, 0.01)
+    from mathutils import Matrix
+    for i in range(8):                                                           # sloping striped awning
+        tmp = bmesh.new()
+        bmesh.ops.create_cube(tmp, size=1.0)
+        bmesh.ops.scale(tmp, vec=Vector((3.4 / 8, 1.8, 0.05)), verts=tmp.verts)
+        bmesh.ops.rotate(tmp, verts=tmp.verts, cent=Vector((0, 0, 0)), matrix=Matrix.Rotation(-0.3, 3, 'X'))
+        bmesh.ops.translate(tmp, vec=Vector((-1.7 + (i + 0.5) * 3.4 / 8, -0.15, 2.75)), verts=tmp.verts)
+        p._merge(tmp, 0xc0392b if i % 2 else 0xf3ecd8)
+    for i in range(5):                                                           # hanging lamps (the merchant sells lamps)
+        x = -1.2 + i * 0.6
+        p.beam((x, -0.75, 2.45), (x, -0.75, 2.1), 0.015, IRON)
+        p.frustum(0.1, 0.06, 0.14, (x, -0.75, 2.03), BRASS, segs=8)
+        p.cyl(0.07, 0.1, (x, -0.75, 1.92), WARM, segs=8)
+    for i, x in enumerate((-1.0, -0.4, 0.5, 1.1)):                               # lamps for sale on the counter
+        p.cyl(0.1, 0.05, (x, 0, 1.13), BRASS_D, segs=8)
+        p.cyl(0.08, 0.22, (x, 0, 1.27), WARM if i % 2 else 0xffb06a, segs=8)
+        p.frustum(0.11, 0.04, 0.08, (x, 0, 1.42), BRASS, segs=8)
+    p.box((1.2, 0.04, 0.35), (0, -0.66, 0.78), 0xe9dcc0, 0.01)                   # sign board
+    return p.build(rough=0.75, metal=0.1)
+
+
+def lantern():
+    """A lantern post for the terrace wall, 0.3 x 0.3 x 1.6 (the lamp at the top)."""
+    p = Prop('Lantern')
+    p.box((0.12, 0.12, 1.2), (0, 0, -0.2), IRON, 0.01)
+    p.box((0.24, 0.24, 0.06), (0, 0, 0.42), IRON, 0.01)
+    p.box((0.18, 0.18, 0.26), (0, 0, 0.58), WARM, 0.0)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.box((0.03, 0.03, 0.3), (sx * 0.1, sy * 0.1, 0.58), IRON, 0.0)
+    p.frustum(0.17, 0.04, 0.12, (0, 0, 0.77), IRON, segs=4, spin=math.pi / 4)
+    return p.build(rough=0.5, metal=0.5)
+
+
+def parapet():
+    """A 2 m length of terrace wall, 0.4 deep, 0.8 tall, drawn many times along each edge."""
+    p = Prop('Parapet')
+    p.box((2.0, 0.4, 0.66), (0, 0, -0.07), STONE, 0.03)
+    p.box((2.02, 0.48, 0.12), (0, 0, 0.34), STONE_L, 0.03)
+    p.box((0.03, 0.42, 0.6), (-0.5, 0, -0.08), MORTAR, 0.0)
+    p.box((0.03, 0.42, 0.6), (0.5, 0, -0.08), MORTAR, 0.0)
+    p.box((2.02, 0.42, 0.03), (0, 0, -0.1), MORTAR, 0.0)
+    return p.build(rough=0.9, metal=0.0)
+
+
+
 if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    objs = [rack(), door_frame(), platform(), crate(), plank(), deck(), rail(), gate(), partition()]
+    objs = [rack(), door_frame(), platform(), crate(), plank(), deck(), rail(), gate(), partition(),
+            tower(), dome_hut(), stair(), telescope(), tablet(), weight(), scale_stand(), scale_beam(), scale_pan(),
+            lever(), draft_table(), workbench(), fix_board(), stall(), lantern(), parapet()]
     for i, o in enumerate(objs):
         o.location.x = i * 6   # spread out in the file; the game re-centres each one
     os.makedirs(OUT, exist_ok=True)

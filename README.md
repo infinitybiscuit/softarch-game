@@ -7,6 +7,11 @@ Play it: https://infinitybiscuit.github.io/softarch-game/
 ## What's in this stage
 
 - **The Old Data Centre (hub) and the Prologue, Chapter 1.** Two keystones for the two laws: everything is a trade-off, and why is more important than how.
+- **The Observatory, Chapter 2: Architectural Thinking.** A stone tower on a hilltop above a fog-covered estate. There are four keystones:
+  - **Technical breadth:** fix a slow checkout. At first the only fix you know is a bigger server. Each telescope on the roof clears the fog over a district and adds an option you didn't know existed.
+  - **Architecture versus design:** sort a pile of decisions between the architect's table and the developers' bench, by how hard each one is to undo.
+  - **Analysing trade-offs:** load a giant balance with the strengths of one-to-one queues and a broadcast topic, then let the brief tip it.
+  - **Business drivers:** Pell the lamp seller needs the shop to be "fast". Ask the right questions to find out which kind of fast.
 - **Cable Caverns, Chapter 3: Modularity.** Platforms are modules and cables are dependencies. Land on one and everything wired to it sways. There are three keystones:
   - **Cohesion:** sort the "Utils" pile into rooms.
   - **Coupling:** use the patch panel to cut accidental cables and socket the real ones until the change cost is low enough to open the exit.
