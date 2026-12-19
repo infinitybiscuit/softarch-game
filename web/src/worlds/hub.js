@@ -3,7 +3,8 @@
 //   Keystone "law2": find out why the strange wall is there before removing it.
 // Doors lead to the worlds. In this stage only Cable Caverns (Chapter 3) is open.
 import * as THREE from 'three';
-import { box, boxGeo, mat, glow, moveTo, person } from '../build.js';
+import { box, boxGeo, mat, glow, moveTo } from '../build.js';
+import { actor } from '../characters.js';
 import { atmosphere, dust, halos, haloTexture } from '../look.js';
 
 export function build(ctx) {
@@ -114,11 +115,14 @@ export function build(ctx) {
   }
 
   // ── Gilly, the retired lead engineer ──
-  const gilly = person({ body: 0x6b4fa0, hat: null, beard: 0xdddddd, skin: 0xd9a77c });
+  const gillyActor = actor('gilly', { body: 0x6b4fa0, hat: null, beard: 0xdddddd, skin: 0xd9a77c });
+  const gilly = gillyActor.group;
   gilly.position.set(-2.5, 0, 0); gilly.rotation.y = -0.6;
   group.add(gilly);
+  let talking = 0;
+  const chatting = (fn) => async (...args) => { talking++; try { return await fn(...args); } finally { talking--; } };
   const gillyLbl = ui.label('Gilly', 'sign', V(-2.5, 2.4, 0));
-  async function talkGilly() {
+  const talkGilly = chatting(async () => {
     const n = state.keystones.size;
     if (!state.flags.metGilly) return greet();
     if (n < 2) {
@@ -139,8 +143,8 @@ export function build(ctx) {
         'The Observatory and the Bazaar open in the next stage. Until then, go back down and see if you can get the change cost even lower.',
       ]);
     }
-  }
-  async function greet() {
+  });
+  const greet = chatting(async () => {
     state.flags.metGilly = true; save();
     await ui.dialog('Gilly', [
       'Ah, you must be the new owner. Welcome to the Old Data Centre. You\'ve inherited all of it, and the software it runs.',
@@ -149,7 +153,7 @@ export function build(ctx) {
       'Second lesson. There\'s a wall on the west side that someone wants removed. Before you change anything, find out why it was built.',
       ctx.touch ? 'Move with the joystick, drag anywhere to look around, and tap Use when something is nearby. Off you go.' : 'Walk with WASD or the arrows, Space to jump, drag to look around, E to use things. Off you go.',
     ]);
-  }
+  });
   interactables.push({ pos: V(-2.5, 0, 0), radius: 2.6, actions: { KeyE: { label: 'Talk to Gilly', btn: 'Talk', fn: talkGilly } } });
 
   // ── Prologue 1: the two bridges (First Law) ──
@@ -240,7 +244,16 @@ export function build(ctx) {
   function update(dt, t) {
     blink(t);
     drift(t);
-    gilly.rotation.y = -0.6 + Math.sin(t * 0.7) * 0.2;
+    // Gilly turns to face you when you come close, waves while you're new here, and gestures while talking.
+    const gp = ctx.player.pos;
+    const dx = gp.x - gilly.position.x, dz = gp.z - gilly.position.z;
+    const close = Math.hypot(dx, dz) < 7;
+    const want = close || talking ? Math.atan2(dx, dz) + Math.PI : -0.6 + Math.sin(t * 0.4) * 0.15;
+    let dr = want - gilly.rotation.y;
+    dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+    gilly.rotation.y += dr * Math.min(1, dt * 4);
+    gillyActor.play(talking ? 'Talk' : close && state.keystones.size === 0 ? 'Wave' : 'Idle', 0.3);
+    gillyActor.update(dt);
     // The safety gate opens slowly when you stand near it, and closes behind you.
     const p = ctx.player.pos;
     const near = Math.abs(p.x - 24) < 4.5 && Math.abs(p.z - 3) < 2;

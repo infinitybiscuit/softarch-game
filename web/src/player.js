@@ -1,7 +1,7 @@
 // The player: a hard-hatted engineer who can run and jump, plus simple
 // box collisions (stand on tops, get pushed out of sides, ride moving platforms).
 import * as THREE from 'three';
-import { person } from './build.js';
+import { actor } from './characters.js';
 import { blobShadow } from './look.js';
 
 const SPEED = 6.2;       // metres per second
@@ -13,11 +13,11 @@ const STEP = 0.35;       // ledges lower than this are stepped up onto
 
 export class Player {
   constructor(scene) {
-    this.mesh = person({ body: 0xd9822b, hat: 0xffd23f });
-    scene.add(this.mesh);
     // A soft disc under the player instead of a real shadow: cheaper, and it
     // shows exactly where you'll land.
-    this.mesh.traverse((o) => { o.castShadow = false; });
+    this.actor = actor('engineer', { body: 0xd9822b, hat: 0xffd23f }, { shadow: false });
+    this.mesh = this.actor.group;
+    scene.add(this.mesh);
     this.blob = blobShadow(1.3);
     scene.add(this.blob);
     this.squash = 0;
@@ -87,11 +87,22 @@ export class Player {
     }
     this.walk += dt * sp * 1.6;
     const swing = this.grounded ? Math.sin(this.walk) * Math.min(1, sp / SPEED) * 0.7 : 0.35;
-    const u = this.mesh.userData;
+    const u = this.actor.box.userData;   // the stand-in, until the model loads
     u.legL.rotation.x = swing; u.legR.rotation.x = -swing;
     u.armL.rotation.x = -swing; u.armR.rotation.x = swing;
     this.mesh.position.copy(this.pos);
     this.mesh.rotation.y = this.facing;
+
+    // Animation: run in step with our speed, a jump pose going up, a fall pose coming down.
+    const ac = this.actor;
+    if (this.grounded || this.coyote > 0) {
+      if (sp > 0.6) { ac.play('Run', 0.12); ac.speed = THREE.MathUtils.clamp(sp / SPEED, 0.5, 1.2) * 1.1; }
+      else { ac.play('Idle', 0.25); ac.speed = 1; }
+    } else {
+      ac.play(this.vel.y > 1 ? 'Jump' : 'Fall', 0.15);
+      ac.speed = 1;
+    }
+    ac.update(dt);
 
     // Squash on landing, stretch a little while rising.
     this.squash = Math.max(0, this.squash - dt * 2.2);
