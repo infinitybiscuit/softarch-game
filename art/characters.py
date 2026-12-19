@@ -165,6 +165,10 @@ def build_body(look):
         hv = material('reflective', 0xdfe6ee, 0.35, 0.3)
         parts.append(box((0.62, 0.38, 0.06), (0, 0, 1.0), hv, 'spine', 0.02, 1))
         parts.append(box((0.62, 0.38, 0.06), (0, 0, 1.18), hv, 'spine', 0.02, 1))
+    if look.get('apron'):
+        ap = material(look['name'] + '_apron', look['apron'], 0.85)
+        parts.append(box((0.5, 0.06, 0.62), (0, 0.19, 0.98), ap, 'spine', 0.03, 1))
+        parts.append(box((0.62, 0.38, 0.05), (0, 0, 1.28), ap, 'spine', 0.02, 1))   # apron strap
     if look.get('collar'):
         c = material(look['name'] + '_collar', look['collar'], 0.7)
         parts.append(box((0.4, 0.3, 0.06), (0, 0, 1.34), c, 'spine', 0.03, 1))
@@ -316,6 +320,7 @@ def export(rig, filename):
 
 CHARACTERS = {
     'engineer': dict(name='Engineer', skin=0xe2a982, top=0xf07a24, stripe=True, hat=0xffcf2e, trousers=0x2d3a52),
+    'merchant': dict(name='Merchant', skin=0x8d5a3b, top=0x2f8f83, apron=0xe9dcc0, hair=0x2a1d17, trousers=0x4a3b2e, wave=True),
     'gilly': dict(name='Gilly', skin=0xd9a77c, top=0x6b4fa0, collar=0xe9e2d0, hair=0xd8d8d8, beard=0xe2e2e2, glasses=True, trousers=0x3b3f48, wave=True),
 }
 

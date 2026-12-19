@@ -1,7 +1,7 @@
 // THE HUB: the Old Data Centre, plus the Prologue (Chapter 1).
 //   Keystone "law1": cross the trench by one of two bridges and name what it traded away.
 //   Keystone "law2": find out why the strange wall is there before removing it.
-// Doors lead to the worlds. In this stage only Cable Caverns (Chapter 3) is open.
+// Doors lead to the worlds. The Observatory (Chapter 2) and Cable Caverns (Chapter 3) are open.
 import * as THREE from 'three';
 import { box, boxGeo, mat, glow, moveTo } from '../build.js';
 import { actor } from '../characters.js';
@@ -121,25 +121,32 @@ export function build(ctx) {
   let talking = 0;
   const chatting = (fn) => async (...args) => { talking++; try { return await fn(...args); } finally { talking--; } };
   const gillyLbl = ui.label('Gilly', 'sign', V(-2.5, 2.4, 0));
+  const OBS = ['breadth', 'archdesign', 'tradeoffs', 'drivers'], CAV = ['cohesion', 'coupling', 'connascence'];
   const talkGilly = chatting(async () => {
-    const n = state.keystones.size;
+    const has = (ids) => ids.filter((k) => state.keystones.has(k)).length;
     if (!state.flags.metGilly) return greet();
-    if (n < 2) {
+    if (has(['law1', 'law2']) < 2) {
       await ui.dialog('Gilly', [
         state.keystones.has('law1') ? 'Good, you crossed the trench and owned the trade-off.' : 'The trench is through the gap in the east wall. Two bridges cross it. Take either one, then tell the console on the far side what it cost you.',
         state.keystones.has('law2') ? 'And you found out why the wall is there. Nice.' : 'Then there\'s that strange wall over on the west side. Someone wants it gone. Find out why it was built before you touch it.',
-        'Two keystones and the door to Cable Caverns opens. It\'s the north wall, middle door.',
+        'Earn both and the doors on the north wall open.',
       ]);
-    } else if (n < 5) {
+    } else if (has(OBS) < OBS.length) {
       await ui.dialog('Gilly', [
-        'The Cable Caverns door is open. Chapter 3: modularity.',
+        has(OBS) ? `${has(OBS)} of ${OBS.length} keystones from the Observatory so far. Keep going.` : 'Both doors on the north wall are open now. The book goes in order, so start with the Observatory on the left. Chapter 2: architectural thinking.',
+        'Up there it\'s less about building things and more about how an architect thinks: seeing the whole estate, weighing trade-offs, and asking what people really mean.',
+        has(CAV) < CAV.length ? 'Cable Caverns, the middle door, is Chapter 3. Go there next, or now if you like.' : 'And you\'ve already done the Caverns. Good.',
+      ]);
+    } else if (has(CAV) < CAV.length) {
+      await ui.dialog('Gilly', [
+        'The Observatory\'s done. Next is Cable Caverns, the middle door. Chapter 3: modularity.',
         'Down there every module is wired to others. Land on one and everything wired to it shakes. Sound familiar? It\'s the NAS share all ten VMs mount, but in code.',
         'Turn on your Lens. It shows which cables are real needs and which are accidents.',
       ]);
     } else {
       await ui.dialog('Gilly', [
-        'Five keystones. That\'s the Prologue and Chapter 3 done.',
-        'The Observatory and the Bazaar open in the next stage. Until then, go back down and see if you can get the change cost even lower.',
+        'Nine keystones. That\'s the Prologue, Chapter 2 and Chapter 3 done.',
+        'The -ilities Bazaar opens in the next stage. Until then, go back to the Caverns and see if you can get the change cost even lower.',
       ]);
     }
   });
@@ -220,11 +227,11 @@ export function build(ctx) {
 
   // ── Doors on the north wall ──
   const doors = [
-    { x: -9, name: 'The Observatory', ch: 'Ch 2 · coming in stage 2', open: false },
+    { x: -9, name: 'The Observatory', ch: 'Ch 2 · Architectural Thinking', open: true, world: 'observatory' },
     { x: 0, name: 'Cable Caverns', ch: 'Ch 3 · Modularity', open: true, world: 'caverns' },
     { x: 9, name: 'The -ilities Bazaar', ch: 'Ch 4–5 · coming soon', open: false },
   ];
-  const cavernBarrier = { mesh: null };
+  const openPortals = [];
   for (const d of doors) {
     const frame = [
       add({ x: d.x - 2, z: -29.6, top: 4, w: 0.6, h: 4, d: 0.8, color: 0x50606f }),
@@ -242,7 +249,7 @@ export function build(ctx) {
     });
     const portal = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 4), new THREE.MeshBasicMaterial({ color: d.open ? 0x4fe0ff : 0x333a44, transparent: true, opacity: d.open ? 0.55 : 0.8 }));
     portal.position.set(d.x, 2, -29.75); group.add(portal);
-    if (d.world) cavernBarrier.mesh = portal;
+    if (d.world) openPortals.push(portal);
     ui.label(`${d.name}<br><small>${d.ch}</small>`, 'sign', V(d.x, 5.4, -29.2)).maxDist = 60;
     interactables.push({ pos: V(d.x, 0, -28.6), radius: 2.4, actions: { KeyE: { label: d.open ? `Enter ${d.name}` : d.name, fn: () => {
       if (!d.open) return ui.toast(`${d.name} opens in a later stage of the build.`);
@@ -279,7 +286,7 @@ export function build(ctx) {
     if (ctx.player.on === fast) lastBridge = 'fast';
     if (ctx.player.on === sturdy) lastBridge = 'sturdy';
     const unlocked = state.keystones.has('law1') && state.keystones.has('law2');
-    if (cavernBarrier.mesh) cavernBarrier.mesh.material.opacity = unlocked ? 0.55 + Math.sin(t * 3) * 0.15 : 0.15;
+    for (const p of openPortals) p.material.opacity = unlocked ? 0.55 + Math.sin(t * 3) * 0.15 : 0.15;
   }
 
   return {
@@ -290,6 +297,7 @@ export function build(ctx) {
     spawns: {
       start: { pos: V(0, 0, 4), facing: 0 },
       caverns: { pos: V(0, 0, -26), facing: Math.PI },
+      observatory: { pos: V(-9, 0, -26), facing: Math.PI },
     },
     dispose() { gillyLbl.el.remove(); },
   };
