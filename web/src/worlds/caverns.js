@@ -95,7 +95,7 @@ export function build(ctx) {
   const exitFloor = add({ x: 0, z: -33.8, top: 2, w: 12, h: 1.2, d: 12.4, color: 0x2c3440 });
   const barrier = add({ x: 0, z: -28.1, top: 7, w: 12, h: 5, d: 0.4, material: new THREE.MeshStandardMaterial({ color: 0xff8a3d, emissive: 0xff5a1f, emissiveIntensity: 0.8, transparent: true, opacity: 0.45 }) });
   barrier.mesh.castShadow = false;
-  ui.label('Exit · opens when the change cost is low enough', 'sign', V(0, 7.6, -28));
+  ui.label('Exit · shut until change cost ≤ 1<br><small>Fix the cables at the patch panel, back at the start</small>', 'sign', V(0, 7.6, -28));
   const portal = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.18, 8, 24), glow(0x4fe0ff, 1.2));
   portal.position.set(0, 3.8, -38.5); group.add(portal);
   ui.label('Back to the hub', 'sign', V(0, 5.8, -38.5));
@@ -173,7 +173,17 @@ export function build(ctx) {
 
   // ── The patch panel: one port per cable ──
   add({ x: 9.6, z: 5.75, top: 2.4, w: 0.4, h: 2.4, d: 11.6, color: 0x1c222b });
-  ui.label('Patch panel', 'sign', V(9.4, 3, 5.75));
+  ui.label('Patch panel · controls every cable', 'sign', V(9.4, 3.2, 5.75));
+  // A big bobbing arrow points at the panel until the exit is open.
+  const arrow = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.2, 0.35), glow(0xffc94a, 1.2));
+  shaft.position.y = 0.9;
+  const head = new THREE.Mesh(new THREE.ConeGeometry(0.6, 0.8, 4), glow(0xffc94a, 1.2));
+  head.rotation.x = Math.PI;
+  arrow.add(shaft, head);
+  arrow.position.set(8.6, 3.8, 5.75);
+  group.add(arrow);
+  let hinted = false;
   const portMats = { plain: glow(0xbfe9ff, 0.8), socket: glow(0xffc94a, 1.2), cut: glow(0xff3b30, 1) };
   cables.forEach((c, i) => {
     const z = 0.5 + i * 0.95;
@@ -188,8 +198,8 @@ export function build(ctx) {
       pos: V(9, 0, z), radius: 0.6,
       actions: {
         KeyE: { label: () => `Inspect ${c.title}`, fn: () => inspect(c) },
-        KeyF: { label: 'Socket', fn: () => socket(c) },
-        KeyX: { label: () => (c.st === 'cut' ? 'Reconnect' : 'Splice'), fn: () => splice(c) },
+        KeyF: { label: 'put in a socket', fn: () => socket(c) },
+        KeyX: { label: () => (c.st === 'cut' ? 'reconnect' : 'cut it'), fn: () => splice(c) },
       },
     });
   });
@@ -354,8 +364,22 @@ export function build(ctx) {
       if (state.lens) c.lensLbl.set(`${c.title} · ${c.need ? 'needed' : '<span class="bad">accident</span>'}`);
     }
 
-    // Exit barrier.
+    // Exit barrier, and a nudge back to the patch panel if you reach it while it's still shut.
     if (f.exitOpen && barrier.solid) { barrier.solid = false; barrier.mesh.visible = false; }
+    arrow.visible = !f.exitOpen;
+    arrow.position.y = 3.8 + Math.sin(t * 3) * 0.3;
+    arrow.rotation.y = t;
+    const atInvoices = player.on === mods.get('invoices').s || player.on === mods.get('stock').s;
+    if (atInvoices && !f.exitOpen && !hinted) {
+      hinted = true;
+      const m = metrics();
+      ui.dialog('Gilly, over the radio', [
+        `That barrier won't move while the change cost is ${m.changeCost.toFixed(1)}. It has to be ${TARGET} or less.`,
+        'You can\'t jump it. Head back to the start floor (falling off brings you there) and look for the patch panel under the gold arrow, on the right-hand edge.',
+        'With the Lens on, each port says whether its cable is needed or an accident. Splice the accidents, socket the real needs.',
+      ]);
+    }
+    if (!atInvoices) hinted = hinted && player.pos.z < -15;   // hint again next time you come back
     portal.rotation.z = t;
 
     // A carried crate floats above the player's head.
@@ -384,7 +408,7 @@ export function build(ctx) {
       ui.dialog('Gilly, over the radio', [
         'Welcome to the Cable Caverns. Every platform out there is a module, and every cable is a dependency.',
         'Jump onto one and everything wired to it starts swaying. That\'s coupling: a change in one place shakes everything connected to it.',
-        'The exit at the far end stays shut while the system is this tangled. The patch panel on your right controls every cable. Inspect a port with E, put in a socket with F, splice with X.',
+        'The exit at the far end stays shut while the system is this tangled. The patch panel on your right, under the gold arrow, controls every cable. Inspect a port with E, put in a socket with F, splice with X.',
         'Press Q for your Lens. It shows which cables are real needs and which are accidents. And sort out that Utils pile on your left while you\'re here.',
       ]);
     }

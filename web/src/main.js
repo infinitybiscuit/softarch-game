@@ -148,7 +148,9 @@ function frame() {
       if (d < (it.radius || 2) && d < bestD) { best = it; bestD = d; }
     }
   }
-  ui.prompt(best ? Object.entries(best.actions).map(([k, a]) => [k.replace('Key', ''), typeof a.label === 'function' ? a.label() : a.label]) : null);
+  // On phones the hint names the on-screen button; on computers, the key.
+  const keyName = (k) => (input.isTouch ? { KeyE: 'Use', KeyF: 'Socket', KeyX: 'Splice' }[k] : k.replace('Key', ''));
+  ui.prompt(best ? Object.entries(best.actions).map(([k, a]) => [keyName(k), typeof a.label === 'function' ? a.label() : a.label]) : null);
   if (best) for (const [code, a] of Object.entries(best.actions)) if (input.pressed(code)) { a.fn(); break; }
 
   if (!busy && input.pressed('KeyQ')) { state.lens = !state.lens; world.setLens?.(state.lens); }
