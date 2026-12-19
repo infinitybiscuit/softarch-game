@@ -7,6 +7,8 @@ import { Player } from './player.js';
 import { LESSONS } from './lessons.js';
 import { keystoneMesh } from './build.js';
 import { LOW, quality } from './look.js';
+import { createRenderer, frameStats } from './renderer.js';
+import * as perf from './perf.js';
 import * as hub from './worlds/hub.js';
 import * as caverns from './worlds/caverns.js';
 
@@ -31,19 +33,14 @@ export function save() {
 }
 
 // ── Renderer, scene, camera ──
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+// WebGL by default; ?renderer=webgpu tries the WebGPU renderer (see renderer.js).
+const view = await createRenderer();
+const renderer = view.renderer;
 // Pixel density adapts to the phone: start sharp, get softer if frames run slow.
 const MAX_PR = Math.min(devicePixelRatio, LOW ? 1 : 2);
 let pixelRatio = MAX_PR;
 let perfT = 0, perfN = 0, calm = 0, warm = 1;   // see adapt() below
 renderer.setPixelRatio(pixelRatio);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-// Neutral tone mapping rolls off bright glows softly but keeps their hue,
-// which matters because cable colours carry meaning in the puzzles.
-renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = 1.15;
 document.getElementById('view').append(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 400);
@@ -229,7 +226,9 @@ function frame() {
 
   ui.hud(state, world);
   ui.updateLabels(camera);
-  renderer.render(scene, camera);
+  renderer.info.reset();
+  view.render(scene, camera);
+  perf.tick(raw, () => ({ kind: view.kind, pr: pixelRatio, reflections: quality.reflections, ...frameStats(renderer) }));
   input.endFrame();
   requestAnimationFrame(frame);
 }
@@ -252,4 +251,4 @@ goto(state.flags.lastWorld && WORLDS[state.flags.lastWorld] ? state.flags.lastWo
 requestAnimationFrame(frame);
 
 // For automated tests: window.__game.state, .player, .goto(...) etc.
-window.__game = { state, player, goto, renderer, scene, get pixelRatio() { return pixelRatio; }, award, get world() { return world; }, get worldName() { return worldName; }, cam, input };
+window.__game = { state, player, goto, renderer, scene, rendererKind: view.kind, get pixelRatio() { return pixelRatio; }, award, get world() { return world; }, get worldName() { return worldName; }, cam, input };

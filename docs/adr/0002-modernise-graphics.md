@@ -77,6 +77,16 @@ Every one of those is possible in three.js today. The stack is not the bottlenec
 
 We don't change engines. three.js is still the best fit for a code-only, no-build, phone-first teaching game: it's the lightest, has the largest ecosystem, and has a clear path to WebGPU.
 
+## Running the renderer trial
+
+The game takes these flags in its address:
+
+- `?renderer=webgpu`: three.js's WebGPU renderer, with real bloom. Falls back to WebGL 2 by itself where WebGPU isn't available.
+- `?renderer=webgpu-gl`: the same renderer forced onto WebGL 2. Headless tests use this, because their software GPU can't keep a WebGPU device alive.
+- `?debug=perf`: an on-screen readout of the renderer, frames per second, worst frame time, pixel density, draw calls and triangles. Combine flags with `&`.
+
+To compare on a phone, play for 10 minutes each with `?debug=perf` and `?renderer=webgpu&debug=perf`. Note the frame rate, the worst frame time and how warm the phone gets. On the WebGPU path, the sky and reflections come from a gradient image (the WebGPU renderer can't run the sky's hand-written shader), and the halo point clouds are replaced by bloom.
+
 ## Consequences
 
 - The repo gains an `art/` folder of Blender scripts and a `web/assets/` folder of compressed glTF files, plus a one-off command to rebuild assets. Players still download only static files; there's still no build step for the game itself.

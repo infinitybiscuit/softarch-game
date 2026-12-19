@@ -8,7 +8,7 @@
 //   connascence  two lifts share one magic number; give each its own name
 import * as THREE from 'three';
 import { box, mat, glow, moveTo, refresh } from '../build.js';
-import { atmosphere, dust, halo, halos, haloTexture, LOW, floor } from '../look.js';
+import { atmosphere, dust, halo, halos, haloTexture, LOW, floor, quality } from '../look.js';
 import { dress } from '../props.js';
 
 // The modules (platforms). top = height of the platform's surface.
@@ -164,7 +164,7 @@ export function build(ctx) {
   const packets = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), cables.length * PACKETS);
   packets.frustumCulled = false;
   group.add(packets);
-  const packetGlow = LOW ? null : new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({
+  const packetGlow = LOW || quality.bloom ? null : new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({
     size: 0.9, map: haloTexture(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
   }));
   if (packetGlow) {
