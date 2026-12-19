@@ -82,6 +82,21 @@ function goto(name, spawnName = 'start') {
   ui.where(world.title, world.subtitle);
   state.flags.lastWorld = name;
   save();
+  prepare();
+}
+
+// Get the GPU ready for a new world before showing it. Every new kind of
+// material needs a shader built for it, and doing that while you're walking
+// shows up as a stutter (very noticeable on WebGPU). So hold the frame behind
+// a short fade until they're all built.
+let preparing = false;
+const fade = document.getElementById('fade');
+function prepare() {
+  preparing = true;
+  fade.classList.add('on');
+  const done = () => { preparing = false; fade.classList.remove('on'); };
+  Promise.resolve(renderer.compileAsync?.(scene, camera)).catch(() => {}).then(done);
+  setTimeout(done, 4000);   // never hold the game for long, even if compiling stalls
 }
 
 // Put a keystone in the world for the player to walk into.
@@ -147,6 +162,7 @@ let skip = false, carry = 0;
 
 function frame() {
   clock.update();
+  if (preparing) { clock.getDelta(); requestAnimationFrame(frame); return; }
   const raw = clock.getDelta() + carry;
   carry = 0;
   // While a dialog or lesson card is up, draw every other frame to save battery.

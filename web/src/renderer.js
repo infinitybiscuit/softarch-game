@@ -1,8 +1,11 @@
-// Picks and sets up the renderer. WebGL is the default. Add ?renderer=webgpu
-// to the address to try three.js's newer WebGPU renderer, with real bloom
-// (glow) on bright things. That's the trial from ADR 0002: the same game,
-// two renderers, compared on a real phone. The WebGPU code is only downloaded
-// when asked for, so the default game doesn't get any bigger.
+// Picks and sets up the renderer. Where the browser offers WebGPU (iOS 26+,
+// recent Chrome on Android), we use three.js's WebGPU renderer, with real
+// bloom (glow) on bright things. Everywhere else we use the classic WebGL
+// renderer, which is faster than the WebGPU renderer's own WebGL fallback.
+// The WebGPU code is only downloaded when it's going to be used.
+//   ?renderer=webgl     force the classic WebGL renderer
+//   ?renderer=webgpu    force the WebGPU renderer
+// ADR 0002 records the trial that chose this (Tim's iPhone: 60 fps on both).
 import * as THREE from 'three';
 import { LOW, quality } from './look.js';
 
@@ -10,7 +13,16 @@ const params = new URLSearchParams(location.search);
 // ?renderer=webgpu-gl runs the same WebGPU renderer on its WebGL 2 backend:
 // handy for headless tests, whose software GPU can't keep a WebGPU device alive.
 const choice = params.get('renderer');
-export const WANT_WEBGPU = choice === 'webgpu' || choice === 'webgpu-gl';
+// A real GPU offering WebGPU. Software adapters (like the one headless test
+// browsers use) don't count: they can't keep up, and often lose the device.
+async function webgpuAvailable() {
+  try {
+    const a = navigator.gpu && await navigator.gpu.requestAdapter();
+    if (!a) return false;
+    const i = a.info || {};
+    return !(a.isFallbackAdapter || i.isFallbackAdapter || /swiftshader|llvmpipe|software/i.test(`${i.vendor} ${i.architecture} ${i.description}`));
+  } catch { return false; }
+}
 
 function common(r) {
   r.shadowMap.enabled = true;
@@ -57,7 +69,8 @@ function webgl() {
 }
 
 export async function createRenderer() {
-  if (WANT_WEBGPU) {
+  const want = choice === 'webgpu' || choice === 'webgpu-gl' || (!choice && !LOW && await webgpuAvailable());
+  if (want) {
     try { return await webgpu(); } catch (e) { console.warn('WebGPU renderer failed to start; using WebGL.', e); }
   }
   return webgl();
