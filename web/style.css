@@ -90,3 +90,4 @@ body.touch #dialog { bottom: calc(225px + env(safe-area-inset-bottom)); }
 body.busy #touch { display: none; }
 @media (max-width: 600px) { pre { white-space: pre-wrap; font-size: 12px; } .card-inner { padding: 18px; } #card-title { font-size: 24px; } }
 @media (max-width: 700px) { #prompt { white-space: normal; width: max-content; max-width: 94vw; text-align: center; border-radius: 14px; line-height: 1.9; font-size: 13px; } }
+body.on-title #touch { display: none; }

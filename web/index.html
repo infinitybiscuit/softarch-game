@@ -7,10 +7,10 @@
   <meta name="claude:search" content="A 3D exploration game that teaches software architecture to infrastructure people, following Fundamentals of Software Architecture. Run and jump around an old data centre hub and the Cable Caverns, where platforms wired together sway when you land on them. Splice and socket cables at a patch panel, sort crates into cohesive rooms and fix lockstep lifts to earn keystones. Low-poly, glowing cables, dark cave and server-hall atmosphere.">
   <meta name="theme-color" content="#0b1016">
   <link rel="icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
   <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 </head>
-<body>
+<body class="on-title">
   <div id="view"></div>
   <div id="labels"></div>
 
@@ -72,7 +72,7 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=4"></script>
+  <script type="module" src="src/main.js?v=5"></script>
   <script>
     // If the game code fails to load, say so on the title screen instead of doing nothing.
     function bootFail(msg) {

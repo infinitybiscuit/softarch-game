@@ -184,7 +184,7 @@ export function build(ctx) {
   arrow.position.set(8.6, 3.8, 5.75);
   group.add(arrow);
   let hinted = false;
-  const portMats = { plain: glow(0xbfe9ff, 0.8), socket: glow(0xffc94a, 1.2), cut: glow(0xff3b30, 1) };
+  const portMats = { plain: glow(0xbfe9ff, 0.8), need: glow(0x4fe0ff, 1.2), acc: glow(0xff8a3d, 1.2), socket: glow(0xffc94a, 1.2), cut: glow(0xff3b30, 1) };
   cables.forEach((c, i) => {
     const z = 0.5 + i * 0.95;
     const port = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.5), portMats.plain);
@@ -193,11 +193,11 @@ export function build(ctx) {
     const fromN = mods.get(c.from).name, toN = mods.get(c.to).name;
     c.title = `${fromN} → ${toN}`;
     const l = ui.label('', 'lens', V(9.2, 1.75, z)); l.maxDist = 9;
-    c.lensLbl = l; lensLabels.push(l);
+    c.lensLbl = l; l.show = false;
     interactables.push({
       pos: V(9, 0, z), radius: 0.6,
       actions: {
-        KeyE: { label: () => `Inspect ${c.title}`, fn: () => inspect(c) },
+        KeyE: { label: () => `Inspect ${c.title}${state.lens ? (c.need ? ' (needed)' : ' (accident)') : ''}`, fn: () => inspect(c) },
         KeyF: { label: 'put in a socket', fn: () => socket(c) },
         KeyX: { label: () => (c.st === 'cut' ? 'reconnect' : 'cut it'), fn: () => splice(c) },
       },
@@ -220,6 +220,9 @@ export function build(ctx) {
   function splice(c) {
     if (c.st === 'cut') { f.cables[c.id] = 'plain'; save(); ui.toast(`${c.title} reconnected.`); return changed(); }
     if (c.need) {
+      f.triedCut ||= {};
+      if (f.triedCut[c.id]) return ui.toast(`${c.title} is a real need, so it can't be cut. Try Socket instead.`, 'bad', 4500);
+      f.triedCut[c.id] = true; save();
       ctx.addDebt(3, `${mods.get(c.from).name} stopped working without ${mods.get(c.to).name}. The cable was restored. Real needs want a socket, not scissors.`);
       return;
     }
@@ -360,8 +363,16 @@ export function build(ctx) {
     }
     drawCables();
     for (const c of cables) {
-      c.port.material = portMats[c.st];
-      if (state.lens) c.lensLbl.set(`${c.title} · ${c.need ? 'needed' : '<span class="bad">accident</span>'}`);
+      // With the Lens on, live ports glow cyan for real needs and orange for accidents.
+      c.port.material = c.st !== 'plain' ? portMats[c.st] : state.lens ? (c.need ? portMats.need : portMats.acc) : portMats.plain;
+      c.lensLbl.show = false;
+    }
+    // Only the port you're standing at gets a label, so they don't pile up.
+    let near = null, nd = 1.2;
+    for (const c of cables) { const d = Math.hypot(player.pos.x - 9, player.pos.z - c.port.position.z); if (d < nd) { nd = d; near = c; } }
+    if (near) {
+      near.lensLbl.show = true;
+      near.lensLbl.set(`${near.title}${state.lens ? ` · ${near.need ? 'needed' : '<span class="bad">accident</span>'}` : ''}`);
     }
 
     // Exit barrier, and a nudge back to the patch panel if you reach it while it's still shut.

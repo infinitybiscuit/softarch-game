@@ -188,6 +188,7 @@ document.getElementById('btn-play').onclick = () => {
   document.getElementById('title').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   playing = true;
+  document.body.classList.remove('on-title');
   if (!state.flags.metGilly) world.greet?.();
 };
 document.getElementById('btn-reset').onclick = () => {
