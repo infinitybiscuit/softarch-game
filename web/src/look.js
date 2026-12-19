@@ -8,7 +8,7 @@ export const LOW = new URLSearchParams(location.search).get('fx') === 'low';
 export const TOUCH = matchMedia('(pointer: coarse)').matches;
 // Set when a device stays slow even at the lowest pixel density: reflections
 // are the priciest extra per pixel, so they go first.
-export const quality = { reflections: !LOW };
+export const quality = { reflections: !LOW, bloom: false };   // bloom: set by renderer.js on the WebGPU path
 
 // ── A soft round glow, drawn once onto a small canvas ──
 let haloTex = null;
@@ -50,6 +50,8 @@ export function halos(positions, colors, size = 0.5) {
     blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
   }));
   pts.renderOrder = 2;
+  // WebGPU can only draw 1-pixel points, and real bloom does this job there anyway.
+  pts.visible = !quality.bloom;
   return pts;
 }
 
@@ -93,6 +95,30 @@ function skyDome(top, horizon, bottom) {
   return dome;
 }
 
+// The same sky as an equirectangular image (for the WebGPU renderer).
+let gradTex = null;
+function gradientSky(top, horizon, bottom, lamps = []) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  const css = (h) => '#' + new THREE.Color(h).getHexString(THREE.SRGBColorSpace);
+  const grd = g.createLinearGradient(0, 0, 0, 128);
+  grd.addColorStop(0, css(top)); grd.addColorStop(0.5, css(horizon)); grd.addColorStop(1, css(bottom));
+  g.fillStyle = grd; g.fillRect(0, 0, 256, 128);
+  for (const l of lamps) {   // bright patches that show up as highlights on metal
+    const [x, y, z] = l.pos;
+    const u = (Math.atan2(x, -z) / (2 * Math.PI) + 0.5) * 256;
+    const v = (0.5 - Math.atan2(y, Math.hypot(x, z)) / Math.PI) * 128;
+    g.fillStyle = css(l.color);
+    g.fillRect(u - (l.w || 6), v - (l.h || 2), 2 * (l.w || 6), 2 * (l.h || 2));
+  }
+  gradTex?.dispose();
+  gradTex = new THREE.CanvasTexture(c);
+  gradTex.mapping = THREE.EquirectangularReflectionMapping;
+  gradTex.colorSpace = THREE.SRGBColorSpace;
+  return gradTex;
+}
+
 // ── Reflections: a tiny scene in the world's own colours, blurred into an environment map ──
 let pmrem = null;
 let envTarget = null;
@@ -123,8 +149,16 @@ export function atmosphere(ctx, group, o) {
   const [top, horizon, bottom] = o.sky;
   ctx.scene.background = new THREE.Color(horizon);
   ctx.scene.fog = new THREE.Fog(horizon, o.fog[0], o.fog[1]);
-  if (!LOW) group.add(skyDome(top, horizon, bottom));
-  ctx.scene.environment = quality.reflections ? environment(ctx.renderer, o) : null;
+  if (ctx.renderer.isWebGPURenderer) {
+    // The WebGPU renderer can't run the sky's hand-written shader, so the sky
+    // and reflections come from a gradient image instead.
+    const sky = gradientSky(top, horizon, bottom, o.lamps);
+    if (!LOW) ctx.scene.background = sky;
+    ctx.scene.environment = quality.reflections ? sky : null;
+  } else {
+    if (!LOW) group.add(skyDome(top, horizon, bottom));
+    ctx.scene.environment = quality.reflections ? environment(ctx.renderer, o) : null;
+  }
   ctx.scene.environmentIntensity = o.envIntensity ?? 0.6;
 
   const hemi = new THREE.HemisphereLight(o.hemi[0], o.hemi[1], o.hemi[2]);
@@ -162,7 +196,7 @@ export function dust(group, { count = 160, box = [40, 10, 40], centre = [0, 4, 0
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const pts = new THREE.Points(geo, new THREE.PointsMaterial({
-    color, size, map: haloTexture(), transparent: true, opacity: 0.5,
+    color, size, map: quality.bloom ? null : haloTexture(), transparent: true, opacity: 0.5,   // WebGPU points are 1 pixel, so no texture
     blending: THREE.AdditiveBlending, depthWrite: false,
   }));
   group.add(pts);
