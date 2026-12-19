@@ -6,6 +6,7 @@ import * as ui from './ui.js';
 import { Player } from './player.js';
 import { LESSONS } from './lessons.js';
 import { keystoneMesh } from './build.js';
+import { LOW, quality } from './look.js';
 import * as hub from './worlds/hub.js';
 import * as caverns from './worlds/caverns.js';
 
@@ -30,11 +31,19 @@ export function save() {
 }
 
 // ── Renderer, scene, camera ──
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+// Pixel density adapts to the phone: start sharp, get softer if frames run slow.
+const MAX_PR = Math.min(devicePixelRatio, LOW ? 1 : 2);
+let pixelRatio = MAX_PR;
+let perfT = 0, perfN = 0, calm = 0, warm = 1;   // see adapt() below
+renderer.setPixelRatio(pixelRatio);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+// Neutral tone mapping rolls off bright glows softly but keeps their hue,
+// which matters because cable colours carry meaning in the puzzles.
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.15;
 document.getElementById('view').append(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 400);
@@ -50,6 +59,10 @@ input.attachLook(renderer.domElement);
 if (input.isTouch) input.setupTouch();
 
 const player = new Player(scene);
+// A soft light from the camera's side, so the player and the people you meet
+// never turn into silhouettes against a dark cave.
+const fill = new THREE.DirectionalLight(0xfff4e6, 0.7);
+scene.add(fill, fill.target);
 const cam = { yaw: 0, pitch: 0.42, dist: 8, target: new THREE.Vector3() };
 
 // ── Worlds ──
@@ -62,6 +75,7 @@ function goto(name, spawnName = 'start') {
   ui.clearLabels();
   pickups.length = 0;
   worldName = name;
+  warm = 1;
   world = WORLDS[name].build(ctx);
   scene.add(world.group);
   const sp = world.spawns[spawnName] || world.spawns.start;
@@ -100,7 +114,7 @@ function addDebt(n, why) {
 const touchBtns = [...document.querySelectorAll('#tbtns button')]
   .filter((b) => ['KeyE', 'KeyF', 'KeyX'].includes(b.dataset.key))
   .map((b) => { b.dataset.text = b.textContent; return [b.dataset.key, b]; });
-const ctx = { touch: input.isTouch,  THREE, scene, ui, state, save, goto, spawnKeystone, award, addDebt, player, camera };
+const ctx = { touch: input.isTouch, THREE, renderer, scene, ui, state, save, goto, spawnKeystone, award, addDebt, player, camera };
 
 // ── The loop ──
 const clock = new THREE.Timer();
@@ -112,9 +126,36 @@ const ray = new THREE.Ray();
 const hitPt = new THREE.Vector3();
 let camDist = 8;
 
+// Adaptive resolution, a bit like autoscaling: watch the average frame time
+// and step the pixel density down when it's slow, back up when it's easy.
+function adapt(raw) {
+  if (raw > 0.5) return;            // back from a hidden tab: not a real frame
+  perfT += raw; perfN++;
+  if (perfT < 2) return;
+  const avg = perfT / perfN;
+  perfT = 0; perfN = 0;
+  if (warm > 0) { warm--; return; }  // the first seconds of a world include shader compiling
+  if (avg > 1 / 45 && pixelRatio <= 1 && quality.reflections) {
+    quality.reflections = false;   // still slow at the lowest density: drop reflections
+    scene.environment = null;
+    return;
+  }
+  if (avg > 1 / 45 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); calm = 0; }
+  else if (avg < 1 / 58 && pixelRatio < MAX_PR && ++calm >= 3) { pixelRatio = Math.min(MAX_PR, pixelRatio + 0.25); calm = 0; }
+  else return;
+  renderer.setPixelRatio(pixelRatio);
+  renderer.setSize(innerWidth, innerHeight);
+}
+let skip = false, carry = 0;
+
 function frame() {
   clock.update();
-  const dt = Math.min(0.05, clock.getDelta());
+  const raw = clock.getDelta() + carry;
+  carry = 0;
+  // While a dialog or lesson card is up, draw every other frame to save battery.
+  if (ui.isBusy() && (skip = !skip)) { carry = raw; requestAnimationFrame(frame); return; }
+  if (!ui.isBusy() && playing) adapt(raw); else { perfT = 0; perfN = 0; }
+  const dt = Math.min(0.05, raw);
   t += dt;
   const busy = ui.isBusy() || !playing;
 
@@ -183,6 +224,8 @@ function frame() {
   camDist += (dist - camDist) * Math.min(1, dt * (dist < camDist ? 20 : 4));
   camera.position.copy(ray.direction).multiplyScalar(camDist).add(cam.target);
   camera.lookAt(cam.target);
+  fill.position.copy(camera.position).addScaledVector(camera.up, 3);
+  fill.target.position.copy(cam.target);
 
   ui.hud(state, world);
   ui.updateLabels(camera);
@@ -209,4 +252,4 @@ goto(state.flags.lastWorld && WORLDS[state.flags.lastWorld] ? state.flags.lastWo
 requestAnimationFrame(frame);
 
 // For automated tests: window.__game.state, .player, .goto(...) etc.
-window.__game = { state, player, goto, award, get world() { return world; }, get worldName() { return worldName; }, cam, input };
+window.__game = { state, player, goto, renderer, scene, get pixelRatio() { return pixelRatio; }, award, get world() { return world; }, get worldName() { return worldName; }, cam, input };

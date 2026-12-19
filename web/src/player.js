@@ -2,6 +2,7 @@
 // box collisions (stand on tops, get pushed out of sides, ride moving platforms).
 import * as THREE from 'three';
 import { person } from './build.js';
+import { blobShadow } from './look.js';
 
 const SPEED = 6.2;       // metres per second
 const JUMP = 10.5;       // take-off speed
@@ -14,6 +15,12 @@ export class Player {
   constructor(scene) {
     this.mesh = person({ body: 0xd9822b, hat: 0xffd23f });
     scene.add(this.mesh);
+    // A soft disc under the player instead of a real shadow: cheaper, and it
+    // shows exactly where you'll land.
+    this.mesh.traverse((o) => { o.castShadow = false; });
+    this.blob = blobShadow(1.3);
+    scene.add(this.blob);
+    this.squash = 0;
     this.pos = new THREE.Vector3();
     this.vel = new THREE.Vector3();
     this.spawn = new THREE.Vector3();
@@ -23,6 +30,8 @@ export class Player {
     this.facing = Math.PI;
     this.walk = 0;
     this.falls = 0;
+    this.wasGrounded = false;
+    this.landSpeed = 0;
   }
 
   place(p, facing = Math.PI) {
@@ -48,6 +57,7 @@ export class Player {
 
     // ...then up and down, landing on tops and bumping heads on undersides.
     const prevY = this.pos.y;
+    if (this.vel.y < 0) this.landSpeed = this.vel.y;
     this.pos.y += this.vel.y * dt;
     this.grounded = false; this.on = null;
     for (const s of solids) {
@@ -61,6 +71,8 @@ export class Player {
         this.pos.y = b.min.y - H; this.vel.y = 0;
       }
     }
+    if (this.grounded && !this.wasGrounded && this.landSpeed < -6) this.squash = Math.min(0.35, -this.landSpeed / 60);
+    this.wasGrounded = this.grounded;
     this.coyote = this.grounded ? 0.12 : this.coyote - dt;
 
     if (this.pos.y < -30) { this.place(this.spawn, this.facing); this.falls++; this.onFall?.(); }
@@ -80,6 +92,29 @@ export class Player {
     u.armL.rotation.x = -swing; u.armR.rotation.x = swing;
     this.mesh.position.copy(this.pos);
     this.mesh.rotation.y = this.facing;
+
+    // Squash on landing, stretch a little while rising.
+    this.squash = Math.max(0, this.squash - dt * 2.2);
+    const stretch = !this.grounded && this.vel.y > 2 ? 0.08 : 0;
+    const sy = 1 - this.squash + stretch;
+    this.mesh.scale.set(1 / Math.sqrt(sy), sy, 1 / Math.sqrt(sy));
+
+    // Put the blob shadow on the highest surface below us; fade it as we rise.
+    let ground = -Infinity;
+    for (const s of solids) {
+      if (!s.solid) continue;
+      const b = s.box;
+      if (this.pos.x < b.min.x || this.pos.x > b.max.x || this.pos.z < b.min.z || this.pos.z > b.max.z) continue;
+      if (b.max.y <= this.pos.y + 0.05 && b.max.y > ground) ground = b.max.y;
+    }
+    this.blob.visible = ground > -Infinity;
+    if (this.blob.visible) {
+      const hgt = this.pos.y - ground;
+      this.blob.position.set(this.pos.x, ground + 0.02, this.pos.z);
+      const k = Math.max(0.35, 1 - hgt / 8);
+      this.blob.scale.setScalar(k);
+      this.blob.material.opacity = k;
+    }
   }
 
   pushOut(b) {

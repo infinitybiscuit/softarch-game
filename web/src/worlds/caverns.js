@@ -8,6 +8,7 @@
 //   connascence  two lifts share one magic number; give each its own name
 import * as THREE from 'three';
 import { box, mat, glow, moveTo, refresh } from '../build.js';
+import { atmosphere, dust, halo, halos, haloTexture, LOW } from '../look.js';
 
 // The modules (platforms). top = height of the platform's surface.
 const MODULES = [
@@ -67,28 +68,45 @@ export function build(ctx) {
   f.cables ||= {};
   f.crates ||= [];
 
-  // ── Atmosphere: a dark cave lit by glowing cables ──
-  ctx.scene.background = new THREE.Color(0x05080d);
-  ctx.scene.fog = new THREE.Fog(0x05080d, 18, 60);
-  group.add(new THREE.HemisphereLight(0x5f86b8, 0x0a0806, 0.75));
-  const key = new THREE.DirectionalLight(0xbcd7ff, 1.1);
-  key.position.set(-10, 25, 10);
-  key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
-  Object.assign(key.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 80 });
-  group.add(key);
-  for (let i = 0; i < 40; i++) {                       // stalactites
-    const h = 2 + Math.random() * 6;
-    const c = new THREE.Mesh(new THREE.ConeGeometry(0.4 + Math.random() * 0.9, h, 5), mat(0x1b2230));
-    c.rotation.x = Math.PI;
-    c.position.set((Math.random() - 0.5) * 50, 14 - h / 2 + 2, 10 - Math.random() * 55);
-    group.add(c);
+  // ── Atmosphere: a deep teal cave lit by glowing cables ──
+  atmosphere(ctx, group, {
+    sky: [0x02060a, 0x061219, 0x0b2a33],
+    fog: [18, 62],
+    hemi: [0x5f9ab8, 0x0a0806, 0.8],
+    sun: { color: 0xbcd7ff, intensity: 1.2, pos: [-10, 25, 10], shadow: 30 },
+    rim: { color: 0xff9a5a, intensity: 0.7, pos: [12, 6, -30] },
+    lamps: [
+      { color: 0x2fd0ff, pos: [0, -10, -15], w: 20, h: 6 },
+      { color: 0x7a5cff, pos: [-15, -6, 5], w: 8, h: 4 },
+      { color: 0xff8a3d, pos: [0, 6, -40], w: 10, h: 4 },
+    ],
+    envIntensity: 0.8,
+  });
+  const drift = dust(group, { count: 180, box: [36, 12, 50], centre: [0, 3, -12], color: 0x8fe8ff, size: 0.09 });
+  // Stalactites and the crystals far below, each drawn as a single instanced mesh.
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), at = new THREE.Vector3();
+  const flip = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
+  const stal = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 5), mat(0x1b2230), 40);
+  for (let i = 0; i < 40; i++) {
+    const h = 2 + Math.random() * 6, r = 0.4 + Math.random() * 0.9;
+    at.set((Math.random() - 0.5) * 50, 14 - h / 2 + 2, 10 - Math.random() * 55);
+    stal.setMatrixAt(i, m4.compose(at, flip, sc.set(r, h, r)));
   }
-  for (let i = 0; i < 18; i++) {                       // crystals far below
-    const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.6 + Math.random()), glow([0x4fe0ff, 0x7a5cff][i % 2], 0.8));
-    c.position.set((Math.random() - 0.5) * 40, -10 - Math.random() * 6, 8 - Math.random() * 50);
-    group.add(c);
+  group.add(stal);
+  const crys = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial({ color: 0xffffff }), 18);
+  const crysPos = [], crysCol = [];
+  for (let i = 0; i < 18; i++) {
+    const c = new THREE.Color([0x4fe0ff, 0x7a5cff][i % 2]);
+    at.set((Math.random() - 0.5) * 40, -10 - Math.random() * 6, 8 - Math.random() * 50);
+    q.setFromAxisAngle(sc.set(Math.random(), 1, Math.random()).normalize(), Math.random() * 3);
+    const r = 0.6 + Math.random();
+    crys.setMatrixAt(i, m4.compose(at, q, sc.set(r, r * 1.4, r)));
+    crys.setColorAt(i, c);
+    crysPos.push(at.x, at.y, at.z); crysCol.push(c.r * 0.6, c.g * 0.6, c.b * 0.6);
   }
+  crys.material = new THREE.MeshBasicMaterial({ color: 0xffffff });   // flat and bright: they're lights, not rocks
+  group.add(crys);
+  group.add(halos(crysPos, crysCol, 4.5));
 
   // ── The start floor and the exit floor ──
   add({ x: 0, z: 5, top: 0, w: 20, h: 1.2, d: 14, color: 0x2c3440 });            // x -10..10, z -2..12
@@ -98,6 +116,7 @@ export function build(ctx) {
   ui.label('Exit · shut until change cost ≤ 1<br><small>Fix the cables at the patch panel, back at the start</small>', 'sign', V(0, 7.6, -28));
   const portal = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.18, 8, 24), glow(0x4fe0ff, 1.2));
   portal.position.set(0, 3.8, -38.5); group.add(portal);
+  portal.add(halo(0x4fe0ff, 5, 0.5));
   ui.label('Back to the hub', 'sign', V(0, 5.8, -38.5));
   interactables.push({ pos: V(0, 2, -38.2), radius: 2.4, actions: { KeyE: { label: 'Return to the Old Data Centre', fn: () => ctx.goto('hub', 'caverns') } } });
 
@@ -112,36 +131,103 @@ export function build(ctx) {
   }
 
   // ── Cables ──
-  const cylGeo = new THREE.CylinderGeometry(0.07, 0.07, 1, 6);
-  cylGeo.translate(0, 0.5, 0); cylGeo.rotateX(Math.PI / 2);   // unit length along +z, from the origin
+  // Each cable is a curved tube that sags between its two platforms. The tube's
+  // points are moved in place every frame as the platforms sway, so nothing is
+  // rebuilt. Little packets run along each cable from the module that depends
+  // to the module it depends on, so you can see which way a dependency points.
+  const SEG = 16, RAD = 6, R = 0.075, SAG = 1.2, PACKETS = 3;
   const cableMats = {
     plain: glow(0xbfe9ff, 0.7), need: glow(0x4fe0ff, 1.3), acc: glow(0xff8a3d, 1.3), socket: glow(0x8a7a50, 0.5),
   };
+  const packetCols = {
+    plain: new THREE.Color(0xd8f3ff), need: new THREE.Color(0x7aeeff), acc: new THREE.Color(0xffa45c), socket: new THREE.Color(0xffd77a),
+  };
+  const tubeIndex = [];
+  for (let i = 0; i < SEG; i++) for (let j = 0; j < RAD; j++) {
+    const p0 = i * RAD + j, p1 = i * RAD + (j + 1) % RAD, p2 = p0 + RAD, p3 = p1 + RAD;
+    tubeIndex.push(p0, p2, p1, p1, p2, p3);
+  }
   const cables = CABLES.map((c) => {
-    const segs = [new THREE.Mesh(cylGeo, cableMats.plain), new THREE.Mesh(cylGeo, cableMats.plain)];
-    group.add(...segs);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEG + 1) * RAD * 3), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array((SEG + 1) * RAD * 3), 3));
+    geo.setIndex(tubeIndex);
+    const tube = new THREE.Mesh(geo, cableMats.plain);
+    tube.frustumCulled = false;   // its shape changes every frame
+    group.add(tube);
     const sock = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), new THREE.MeshStandardMaterial({ color: 0xffc94a, emissive: 0xffa800, emissiveIntensity: 0.6, flatShading: true }));
     group.add(sock);
-    return { ...c, segs, sock, get st() { return f.cables[c.id] || 'plain'; } };
+    return { ...c, tube, sock, ctrl: new THREE.Vector3(), get st() { return f.cables[c.id] || 'plain'; } };
   });
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), mid = new THREE.Vector3();
-  function placeSeg(mesh, p, q) {
-    mesh.position.copy(p);
-    mesh.scale.set(1, 1, p.distanceTo(q));
-    mesh.lookAt(q);
+  const packets = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), cables.length * PACKETS);
+  packets.frustumCulled = false;
+  group.add(packets);
+  const packetGlow = LOW ? null : new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({
+    size: 0.9, map: haloTexture(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  if (packetGlow) {
+    packetGlow.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(cables.length * PACKETS * 3), 3));
+    packetGlow.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(cables.length * PACKETS * 3), 3));
+    packetGlow.frustumCulled = false;
+    group.add(packetGlow);
   }
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), mid = new THREE.Vector3();
+  const P = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3(), Bn = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  const ring = new THREE.Vector3(), pm = new THREE.Matrix4(), hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+  // A point on the sagging curve (a quadratic Bézier from A through ctrl to B).
+  function curve(c, u, out) {
+    const k = 1 - u;
+    return out.set(0, 0, 0).addScaledVector(a, k * k).addScaledVector(c.ctrl, 2 * k * u).addScaledVector(b, u * u);
+  }
+  function shapeTube(c) {
+    const pos = c.tube.geometry.attributes.position, nor = c.tube.geometry.attributes.normal;
+    for (let i = 0; i <= SEG; i++) {
+      const u = i / SEG, k = 1 - u;
+      curve(c, u, P);
+      T.set(0, 0, 0).addScaledVector(c.ctrl, 2 * k).addScaledVector(a, -2 * k).addScaledVector(b, 2 * u).addScaledVector(c.ctrl, -2 * u).normalize();
+      N.crossVectors(T, UP);
+      if (N.lengthSq() < 1e-4) N.set(1, 0, 0);
+      N.normalize();
+      Bn.crossVectors(N, T);
+      for (let j = 0; j < RAD; j++) {
+        const th = (j / RAD) * Math.PI * 2;
+        ring.copy(N).multiplyScalar(Math.cos(th)).addScaledVector(Bn, Math.sin(th));
+        const v = i * RAD + j;
+        nor.setXYZ(v, ring.x, ring.y, ring.z);
+        pos.setXYZ(v, P.x + ring.x * R, P.y + ring.y * R, P.z + ring.z * R);
+      }
+    }
+    pos.needsUpdate = true; nor.needsUpdate = true;
+  }
+  let clockT = 0;
   function drawCables() {
-    for (const c of cables) {
+    const gp = packetGlow?.geometry.attributes.position, gc = packetGlow?.geometry.attributes.color;
+    cables.forEach((c, ci) => {
       const st = c.st;
-      const A = mods.get(c.from).s.mesh.position, B = mods.get(c.to).s.mesh.position;
-      a.copy(A); b.copy(B);
-      mid.copy(a).add(b).multiplyScalar(0.5); mid.y -= 1.2;     // cables sag in the middle
-      placeSeg(c.segs[0], a, mid); placeSeg(c.segs[1], mid, b);
-      const m = st === 'socket' ? cableMats.socket : state.lens ? (c.need ? cableMats.need : cableMats.acc) : cableMats.plain;
-      for (const s of c.segs) { s.material = m; s.visible = st !== 'cut'; }
+      a.copy(mods.get(c.from).s.mesh.position); b.copy(mods.get(c.to).s.mesh.position);
+      c.ctrl.copy(a).add(b).multiplyScalar(0.5); c.ctrl.y -= SAG * 2;   // the curve's middle sags by SAG
+      const live = st !== 'cut';
+      c.tube.visible = live;
+      if (live) shapeTube(c);
+      c.tube.material = st === 'socket' ? cableMats.socket : state.lens ? (c.need ? cableMats.need : cableMats.acc) : cableMats.plain;
+      curve(c, 0.5, mid);
       c.sock.visible = st === 'socket';
       c.sock.position.copy(mid);
-    }
+      const col = st === 'socket' ? packetCols.socket : state.lens ? (c.need ? packetCols.need : packetCols.acc) : packetCols.plain;
+      for (let k = 0; k < PACKETS; k++) {
+        const n = ci * PACKETS + k;
+        if (!live) { packets.setMatrixAt(n, hidden); gc?.setXYZ(n, 0, 0, 0); continue; }
+        const u = (clockT * 0.3 + k / PACKETS + ci * 0.137) % 1;
+        curve(c, u, P);
+        packets.setMatrixAt(n, pm.makeTranslation(P.x, P.y, P.z));
+        packets.setColorAt(n, col);
+        gp?.setXYZ(n, P.x, P.y, P.z);
+        gc?.setXYZ(n, col.r * 0.7, col.g * 0.7, col.b * 0.7);
+      }
+    });
+    packets.instanceMatrix.needsUpdate = true;
+    if (packets.instanceColor) packets.instanceColor.needsUpdate = true;
+    if (gp) { gp.needsUpdate = true; gc.needsUpdate = true; }
   }
 
   // ── Coupling maths: how far does a wobble on one module travel? ──
@@ -342,6 +428,8 @@ export function build(ctx) {
 
   // ── Every frame ──
   function update(dt, t) {
+    clockT = t;
+    drift(t);
     // Which module is the player standing on? That's where the wobble starts.
     let src = null;
     for (const m of mods.values()) if (player.on === m.s) src = m.id;

@@ -12,4 +12,5 @@ This is a 3D browser game that teaches software architecture to an experienced i
 - Use relative paths only. No servers, accounts, analytics or external APIs. Save progress in localStorage (`softarch-keystone-v1`).
 - Each world is a module in `web/src/worlds/` that exports `build(ctx)` and returns `{ group, solids, interactables, update, spawns, title, subtitle }`, plus optional `setLens` and `metrics`.
 - Keep `window.__game` working, because headless tests use it.
+- Graphics are phone-first (see `docs/adr/`). Set each world's mood with `atmosphere()` from `web/src/look.js`. Don't add real lights mid-game (use `halo()`), draw repeated decorations as instanced meshes, and don't change shared `mat()`/`glow()` materials in place. `?fx=low` turns the extras off for tests.
 - Mobile touch first (Tim, 2026-12-19). Prompts say what is nearby, with no key hints. Touch buttons appear only when they do something (actions can set `btn` for the button text). Keep the keyboard working for desktop.
