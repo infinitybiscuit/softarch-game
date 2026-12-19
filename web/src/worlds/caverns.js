@@ -8,7 +8,8 @@
 //   connascence  two lifts share one magic number; give each its own name
 import * as THREE from 'three';
 import { box, mat, glow, moveTo, refresh } from '../build.js';
-import { atmosphere, dust, halo, halos, haloTexture, LOW } from '../look.js';
+import { atmosphere, dust, halo, halos, haloTexture, LOW, floor } from '../look.js';
+import { dress } from '../props.js';
 
 // The modules (platforms). top = height of the platform's surface.
 const MODULES = [
@@ -109,7 +110,7 @@ export function build(ctx) {
   group.add(halos(crysPos, crysCol, 4.5));
 
   // ── The start floor and the exit floor ──
-  add({ x: 0, z: 5, top: 0, w: 20, h: 1.2, d: 14, color: 0x2c3440 });            // x -10..10, z -2..12
+  const startFloor = add({ x: 0, z: 5, top: 0, w: 20, h: 1.2, d: 14, color: 0x2c3440 });            // x -10..10, z -2..12
   const exitFloor = add({ x: 0, z: -33.8, top: 2, w: 12, h: 1.2, d: 12.4, color: 0x2c3440 });
   const barrier = add({ x: 0, z: -28.1, top: 7, w: 12, h: 5, d: 0.4, material: new THREE.MeshStandardMaterial({ color: 0xff8a3d, emissive: 0xff5a1f, emissiveIntensity: 0.8, transparent: true, opacity: 0.45 }) });
   barrier.mesh.castShadow = false;
@@ -124,6 +125,7 @@ export function build(ctx) {
   const mods = new Map();
   for (const m of MODULES) {
     const s = add({ x: m.x, z: m.z, top: m.top, w: 3.6, h: 0.8, d: 3.6, color: 0x46566a });
+    dress(s.mesh, 'Platform');
     const trim = new THREE.Mesh(new THREE.BoxGeometry(3.76, 0.1, 3.76), glow(0x4fe0ff, 0.5));
     trim.position.y = 0.3; s.mesh.add(trim);
     const lbl = ui.label(m.name, 'sign', V());
@@ -338,6 +340,7 @@ export function build(ctx) {
   const crates = CRATES.map((c, i) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), mat(0xa07a4a));
     mesh.castShadow = true;
+    dress(mesh, 'Crate');
     group.add(mesh);
     const lbl = ui.label(c.text, '', V()); lbl.maxDist = 14;
     const crate = { ...c, mesh, lbl, home: V(pileAt.x - 1.2 + (i % 3) * 1.2, 0.3 + Math.floor(i / 3) * 0.62, pileAt.z + (i % 2) * 0.3), done: f.crates.includes(c.id) };
@@ -420,6 +423,11 @@ export function build(ctx) {
   }
 
   // ── Lens ──
+  // Steel deck floors with soft shadows under everything standing on them.
+  const deck = { base: '#3a4552', gap: '#1a1f26', hi: 'rgba(160,220,255,0.06)' };
+  floor(startFloor, solids, deck);
+  floor(exitFloor, solids, deck);
+
   function setLens(on) {
     for (const l of lensLabels) l.show = on;
     drawCables();

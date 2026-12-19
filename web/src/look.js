@@ -177,3 +177,71 @@ export function dust(group, { count = 160, box = [40, 10, 40], centre = [0, 4, 0
     geo.attributes.position.needsUpdate = true;
   };
 }
+
+// ── Floors: a tiled texture plus soft contact shadows baked at load ──
+// A raised data-centre floor of 0.6 m tiles, with a perforated vent tile here
+// and there. Drawn once onto a canvas; nothing to download.
+function tileTexture({ base = '#5b6570', gap = '#2b3138', hi = 'rgba(255,255,255,0.06)', vent = true } = {}) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d');
+  const T = 128;
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    const x = i * T, y = j * T;
+    g.fillStyle = gap; g.fillRect(x, y, T, T);
+    const shade = 0.94 + ((i * 7 + j * 3) % 5) * 0.025;   // tiles never quite match
+    g.fillStyle = base; g.globalAlpha = 1; g.fillRect(x + 3, y + 3, T - 6, T - 6);
+    g.fillStyle = `rgba(0,0,0,${(1 - shade).toFixed(3)})`; g.fillRect(x + 3, y + 3, T - 6, T - 6);
+    g.fillStyle = hi; g.fillRect(x + 3, y + 3, T - 6, 3); g.fillRect(x + 3, y + 3, 3, T - 6);
+    if (vent && i === 1 && j === 2) {   // a perforated airflow tile
+      g.fillStyle = 'rgba(10,14,18,0.75)';
+      for (let a = 0; a < 10; a++) for (let b = 0; b < 10; b++) g.fillRect(x + 16 + a * 10, y + 16 + b * 10, 5, 5);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
+// Darken the floor softly wherever something stands on it, like light that
+// can't reach under racks and walls. Worked out once when the world loads.
+function contactShadows(floor, solids, px = 512) {
+  const fb = floor.box;
+  const W = fb.max.x - fb.min.x, D = fb.max.z - fb.min.z, top = fb.max.y;
+  const c = document.createElement('canvas');
+  c.width = px; c.height = Math.round(px * D / W);
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  const sx = c.width / W, sz = c.height / D;
+  g.filter = `blur(${Math.max(2, Math.round(sx * 0.35))}px)`;
+  for (const s of solids) {
+    if (s === floor || !s.mesh.visible && !s.keepShadow) continue;
+    const b = s.box;
+    if (b.min.y > top + 0.3 || b.max.y < top + 0.05) continue;   // only things resting on this floor
+    if (b.max.x < fb.min.x || b.min.x > fb.max.x || b.max.z < fb.min.z || b.min.z > fb.max.z) continue;
+    const k = Math.min(0.55, 0.18 + (b.max.y - top) * 0.08);
+    g.fillStyle = `rgba(0,0,0,${k.toFixed(2)})`;
+    const pad = 0.25;
+    g.fillRect((b.min.x - pad - fb.min.x) * sx, (b.min.z - pad - fb.min.z) * sz, (b.max.x - b.min.x + 2 * pad) * sx, (b.max.z - b.min.z + 2 * pad) * sz);
+  }
+  const t = new THREE.CanvasTexture(c);
+  // Canvas row 0 is the floor's far (-z) edge. A box's top face has v = 1 there,
+  // which is where the default flipY puts row 0.
+  return t;
+}
+
+// Give a floor solid the tiled look and baked contact shadows.
+//   tile: metres per texture repeat (4 tiles)
+export function floor(s, solids, opts = {}) {
+  const fb = s.box;
+  const W = fb.max.x - fb.min.x, D = fb.max.z - fb.min.z;
+  const map = tileTexture(opts);
+  const span = opts.tile || 2.4;
+  map.repeat.set(W / span, D / span);
+  const m = new THREE.MeshStandardMaterial({ map, roughness: opts.roughness ?? 0.7, metalness: opts.metalness ?? 0.25 });
+  if (!LOW) { m.aoMap = contactShadows(s, solids); m.aoMapIntensity = 1; }
+  s.mesh.material = m;
+  return m;
+}
