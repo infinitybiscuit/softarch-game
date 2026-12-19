@@ -197,16 +197,16 @@ export function build(ctx) {
     interactables.push({
       pos: V(9, 0, z), radius: 0.6,
       actions: {
-        KeyE: { label: () => `Inspect ${c.title}${state.lens ? (c.need ? ' (needed)' : ' (accident)') : ''}`, fn: () => inspect(c) },
-        KeyF: { label: 'put in a socket', fn: () => socket(c) },
-        KeyX: { label: () => (c.st === 'cut' ? 'reconnect' : 'cut it'), fn: () => splice(c) },
+        KeyE: { label: () => `${c.title}${state.lens ? (c.need ? ' · needed' : ' · accident') : ''}${c.st === 'socket' ? ' · socketed' : c.st === 'cut' ? ' · cut' : ''}`, btn: 'Inspect', fn: () => inspect(c) },
+        KeyF: { label: 'Socket', btn: 'Socket', fn: () => socket(c) },
+        KeyX: { label: 'Splice', btn: () => (c.st === 'cut' ? 'Reconnect' : 'Cut'), fn: () => splice(c) },
       },
     });
   });
   async function inspect(c) {
     await ui.dialog(`Port: ${c.title}`, [
       `${c.why} ${c.need ? 'This is a real need.' : 'Nothing actually depends on this. It\'s an accident.'}`,
-      `State: ${c.st === 'plain' ? 'a direct cable' : c.st === 'socket' ? 'going through a socket (an interface)' : 'cut'}. F puts in a socket, X splices it.`,
+      `State: ${c.st === 'plain' ? 'a direct cable' : c.st === 'socket' ? 'going through a socket (an interface)' : 'cut'}. ${ctx.touch ? 'Socket puts in an interface, Cut removes the cable.' : 'F puts in a socket, X cuts it.'}`,
     ]);
   }
   function socket(c) {
@@ -272,14 +272,14 @@ export function build(ctx) {
     interactables.push({
       get pos() { return c.mesh.position; }, radius: 1.5,
       get enabled() { return !c.done && !carrying; },
-      actions: { KeyE: { label: `Pick up "${c.text}"`, fn: () => { carrying = c; } } },
+      actions: { KeyE: { label: `Pick up "${c.text}"`, btn: 'Pick up', fn: () => { carrying = c; } } },
     });
   }
   for (const p of pads) {
     interactables.push({
       pos: V(p.x, 0, 1.4), radius: 1.9,
       get enabled() { return !!carrying; },
-      actions: { KeyE: { label: () => `Put "${carrying?.text}" in the ${p.name}`, fn: () => drop(p) } },
+      actions: { KeyE: { label: () => `Put "${carrying?.text}" in the ${p.name}`, btn: 'Put down', fn: () => drop(p) } },
     });
   }
   function drop(p) {
@@ -419,8 +419,8 @@ export function build(ctx) {
       ui.dialog('Gilly, over the radio', [
         'Welcome to the Cable Caverns. Every platform out there is a module, and every cable is a dependency.',
         'Jump onto one and everything wired to it starts swaying. That\'s coupling: a change in one place shakes everything connected to it.',
-        'The exit at the far end stays shut while the system is this tangled. The patch panel on your right, under the gold arrow, controls every cable. Inspect a port with E, put in a socket with F, splice with X.',
-        'Press Q for your Lens. It shows which cables are real needs and which are accidents. And sort out that Utils pile on your left while you\'re here.',
+        'The exit at the far end stays shut while the system is this tangled. The patch panel on your right, under the gold arrow, controls every cable. Stand at a port to see its cable, then Socket it or Cut it.',
+        'Turn on your Lens. It shows which cables are real needs and which are accidents. And sort out that Utils pile on your left while you\'re here.',
       ]);
     }
   });

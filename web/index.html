@@ -7,7 +7,7 @@
   <meta name="claude:search" content="A 3D exploration game that teaches software architecture to infrastructure people, following Fundamentals of Software Architecture. Run and jump around an old data centre hub and the Cable Caverns, where platforms wired together sway when you land on them. Splice and socket cables at a patch panel, sort crates into cohesive rooms and fix lockstep lifts to earn keystones. Low-poly, glowing cables, dark cave and server-hall atmosphere.">
   <meta name="theme-color" content="#0b1016">
   <link rel="icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
   <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 </head>
 <body class="on-title">
@@ -51,7 +51,12 @@
       <p class="tag">You've inherited an old data centre and the creaking software it runs. Learn to think like a software architect, one keystone at a time.</p>
       <button id="btn-play" class="btn">Play</button>
       <button id="btn-reset" class="btn small">Start over</button>
-      <div class="controls">
+      <div class="controls touch-only">
+        <div><b>Joystick</b> move</div><div><b>Drag</b> look around</div>
+        <div><b>Jump</b> jump</div><div><b>Use</b> appears near things</div>
+        <div><b>Lens</b> reveal hidden structure</div><div><b>Socket / Cut</b> at the patch panel</div>
+      </div>
+      <div class="controls desk-only">
         <div><b>WASD / arrows</b> move</div><div><b>Space</b> jump</div>
         <div><b>Drag mouse</b> look</div><div><b>E</b> talk, use, pick up</div>
         <div><b>Q</b> Lens</div><div><b>F</b> socket · <b>X</b> splice</div>
@@ -72,7 +77,7 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=5"></script>
+  <script type="module" src="src/main.js?v=6"></script>
   <script>
     // If the game code fails to load, say so on the title screen instead of doing nothing.
     function bootFail(msg) {

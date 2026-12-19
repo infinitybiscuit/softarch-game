@@ -97,7 +97,10 @@ function addDebt(n, why) {
   if (why) ui.toast(`${n > 0 ? '+' : ''}${n} tech debt: ${why}`, n > 0 ? 'bad' : 'good', 5000);
 }
 
-const ctx = { THREE, scene, ui, state, save, goto, spawnKeystone, award, addDebt, player, camera };
+const touchBtns = [...document.querySelectorAll('#tbtns button')]
+  .filter((b) => ['KeyE', 'KeyF', 'KeyX'].includes(b.dataset.key))
+  .map((b) => { b.dataset.text = b.textContent; return [b.dataset.key, b]; });
+const ctx = { touch: input.isTouch,  THREE, scene, ui, state, save, goto, spawnKeystone, award, addDebt, player, camera };
 
 // ── The loop ──
 const clock = new THREE.Timer();
@@ -148,9 +151,14 @@ function frame() {
       if (d < (it.radius || 2) && d < bestD) { best = it; bestD = d; }
     }
   }
-  // On phones the hint names the on-screen button; on computers, the key.
-  const keyName = (k) => (input.isTouch ? { KeyE: 'Use', KeyF: 'Socket', KeyX: 'Splice' }[k] : k.replace('Key', ''));
-  ui.prompt(best ? Object.entries(best.actions).map(([k, a]) => [keyName(k), typeof a.label === 'function' ? a.label() : a.label]) : null);
+  // The prompt says what's here; only the buttons that do something here are shown.
+  const val = (v) => (typeof v === 'function' ? v() : v);
+  ui.prompt(best ? val(best.actions.KeyE?.label || Object.values(best.actions)[0].label) : null);
+  for (const [code, btn] of touchBtns) {
+    const a = best?.actions[code];
+    btn.classList.toggle('hidden', !a);
+    if (a) btn.textContent = val(a.btn) || btn.dataset.text;
+  }
   if (best) for (const [code, a] of Object.entries(best.actions)) if (input.pressed(code)) { a.fn(); break; }
 
   if (!busy && input.pressed('KeyQ')) { state.lens = !state.lens; world.setLens?.(state.lens); }

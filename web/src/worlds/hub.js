@@ -82,7 +82,7 @@ export function build(ctx) {
       await ui.dialog('Gilly', [
         'The Cable Caverns door is open. Chapter 3: modularity.',
         'Down there every module is wired to others. Land on one and everything wired to it shakes. Sound familiar? It\'s the NAS share all ten VMs mount, but in code.',
-        'Press Q for your Lens. It shows which cables are real needs and which are accidents.',
+        'Turn on your Lens. It shows which cables are real needs and which are accidents.',
       ]);
     } else {
       await ui.dialog('Gilly', [
@@ -98,10 +98,10 @@ export function build(ctx) {
       'You know racks, networks, storage and failover better than most developers ever will. Software architecture is the same kind of thinking, just one layer up, inside the application.',
       'First lesson. Everything in architecture is a trade-off. Cross the trench to the east by either bridge, then tell the console what your choice cost you.',
       'Second lesson. There\'s a wall on the west side that someone wants removed. Before you change anything, find out why it was built.',
-      'Walk with WASD or the arrows, Space to jump, drag to look around, E to use things. Off you go.',
+      ctx.touch ? 'Move with the joystick, drag anywhere to look around, and tap Use when something is nearby. Off you go.' : 'Walk with WASD or the arrows, Space to jump, drag to look around, E to use things. Off you go.',
     ]);
   }
-  interactables.push({ pos: V(-2.5, 0, 0), radius: 2.6, actions: { KeyE: { label: 'Talk to Gilly', fn: talkGilly } } });
+  interactables.push({ pos: V(-2.5, 0, 0), radius: 2.6, actions: { KeyE: { label: 'Talk to Gilly', btn: 'Talk', fn: talkGilly } } });
 
   // ── Prologue 1: the two bridges (First Law) ──
   const fast = add({ x: 24, z: -3, top: 0, w: 8.2, h: 0.25, d: 0.55, color: 0xb8863b });   // a narrow plank
@@ -149,11 +149,11 @@ export function build(ctx) {
   lensLabels.push(ui.label('Purpose: unknown', 'lens', V(-11, 2.4, -7.6)));
   const note = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.35), mat(0xf3ecd8));
   note.position.set(-11.4, 0.02, -9.6); note.rotation.y = 0.3; group.add(note);
-  interactables.push({ pos: V(-11, 0, -6.8), radius: 2.2, actions: { KeyE: { label: 'Read the ticket on the wall', fn: () => ui.dialog('Ticket on the wall', [
+  interactables.push({ pos: V(-11, 0, -6.8), radius: 2.2, actions: { KeyE: { label: 'Read the ticket on the wall', btn: 'Read', fn: () => ui.dialog('Ticket on the wall', [
     'TICKET 4471: "Please remove this wall. It\'s in the way and makes the hall look messy."',
     'Nobody has written down why it was built. Maybe look around the back before calling in the demolition crew.',
   ]) } } });
-  interactables.push({ pos: V(-11.4, 0, -9.6), radius: 1.6, actions: { KeyE: { label: 'Read the dusty note', fn: async () => {
+  interactables.push({ pos: V(-11.4, 0, -9.6), radius: 1.6, actions: { KeyE: { label: 'Read the dusty note', btn: 'Read', fn: async () => {
     await ui.dialog('A dusty note', [
       '"This wall separates the hot aisle from the cold aisle. Without it, hot exhaust from row B gets sucked into the front of row A and the racks cook in summer."',
       '"If you\'re reading this because someone wants it gone: please don\'t. — the original builder"',

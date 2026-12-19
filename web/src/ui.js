@@ -20,7 +20,7 @@ export function hud(state, world) {
     $('hud-blast').textContent = `${Math.round(m.blast * 100)}%`;
   }
   const lens = $('hud-lens');
-  lens.textContent = state.lens ? 'Lens on (Q)' : 'Lens off (Q)';
+  lens.textContent = `Lens ${state.lens ? 'on' : 'off'}${touch ? '' : ' (Q)'}`;
   lens.classList.toggle('on', state.lens);
 }
 export function where(title, sub) {
@@ -31,14 +31,15 @@ export function where(title, sub) {
 }
 
 // ── Prompt: "E Talk · F Socket" ──
+// Just says what's here and what Use will do. The buttons themselves show the options.
 let lastPrompt = '';
-export function prompt(parts) {
-  const html = parts ? parts.map(([k, t]) => `<kbd>${k}</kbd> ${t}`).join(' &nbsp;·&nbsp; ') : '';
-  if (html === lastPrompt) return;
-  lastPrompt = html;
-  $('prompt').innerHTML = html;
-  $('prompt').classList.toggle('hidden', !html);
+export function prompt(text) {
+  if ((text || '') === lastPrompt) return;
+  lastPrompt = text || '';
+  $('prompt').textContent = lastPrompt;
+  $('prompt').classList.toggle('hidden', !lastPrompt);
 }
+const touch = document.body.classList.contains('touch') || matchMedia('(pointer: coarse)').matches;
 
 // ── Toasts ──
 export function toast(text, kind = '', ms = 3800) {
@@ -71,9 +72,9 @@ export function dialog(who, lines, choices = null) {
           b.onclick = (e) => { e.stopPropagation(); finish(n); };
           wrap.append(b);
         });
-        $('dlg-next').textContent = 'Pick an answer (1, 2, 3 or tap)';
+        $('dlg-next').textContent = 'Tap an answer';
       } else {
-        $('dlg-next').textContent = 'E / Space / tap to continue';
+        $('dlg-next').textContent = touch ? 'Tap to continue' : 'Tap, E or Space to continue';
       }
     };
     const next = () => {
