@@ -19,6 +19,10 @@ Play it: https://infinitybiscuit.github.io/softarch-game/
   - **Translating domain concerns:** the merchants' guild has pinned its worries (a merger, a rival, a tight budget) to posts. Tie a string from each worry to the characteristics it really means, and watch "agility" split into the three things it's made of.
   - **The top three:** the council wants the list ranked one to five, and the meeting never ends. Ask for the top three instead, in no order, that every member can live with.
   - **Explicit and implicit characteristics:** run festival ticket sale day with the two counters Wren asked for and watch the queue spill out of the door. Then try twelve counters all day, and counters that open and close with the queue. Her requirements never said "elastic", but they asked for it.
+- **The Measures Floor, Chapter 6: Measuring and Governing Architecture Characteristics.** Behind the Back Rooms' staff door, past a yellow corridor, a hushed open-plan office where everything is counted. There are three keystones:
+  - **Measuring characteristics:** Marlow's chart says the average search is fast, and the complaints cabinet says otherwise. Find the slow searches the average hides, then write "fast" down as something a machine can check.
+  - **Cyclomatic complexity:** Ines's approvals corridor is one function with a doorway for every decision. Send the path counter through it, then move each group of related decisions into a small function of its own.
+  - **Fitness functions:** on Pim's night shift, changes ride a belt to live, and checking one in four by hand lets problems through (the model of the estate grows corridors nobody planned). Fit objective checks to the arches over the belt.
 - **Cable Caverns, Chapter 3: Modularity.** Platforms are modules and cables are dependencies. Land on one and everything wired to it sways. There are three keystones:
   - **Cohesion:** sort the "Utils" pile into rooms.
   - **Coupling:** use the patch panel to cut accidental cables and socket the real ones until the change cost is low enough to open the exit.
@@ -26,7 +30,7 @@ Play it: https://infinitybiscuit.github.io/softarch-game/
 
 ## Mood
 
-The estate has a quiet, slightly uncanny office feel: a quiet electro-synth backing track that changes with each world (generated as it plays, so it never quite repeats), fluorescent tubes that now and then flicker and make the music waver, a founder's motto on the wall, a lift chime between worlds, a "Refined" percentage that tracks keystones earned, a staff door in the Back Rooms that leads somewhere nobody drew, and a short synth arpeggio when a keystone appears. All of it is original and made in code; the sounds use the Web Audio API and can be switched off on the title screen.
+The estate has a quiet, slightly uncanny office feel: a quiet electro-synth backing track that changes with each world (generated as it plays, so it never quite repeats), fluorescent tubes that now and then flicker and make the music waver, a founder's motto on the wall, a lift chime between worlds, a "Refined" percentage that tracks keystones earned, a staff door in the Back Rooms that leads somewhere nobody drew (once you've earned it, the Measures Floor), and a short synth arpeggio when a keystone appears. All of it is original and made in code; the sounds use the Web Audio API and can be switched off on the title screen.
 
 ## Controls
 

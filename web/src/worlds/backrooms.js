@@ -169,14 +169,19 @@ export function build(ctx) {
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), mat(0x8a8f96, { metalness: 0.8, roughness: 0.3 }));
   knob.position.set(-17.88, 1.0, 7.95);
   group.add(knob);
+  const BACK = ['translate', 'topthree', 'implicit'];
+  const staffOpen = () => BACK.every((k) => state.keystones.has(k));
   ui.label('Staff only', 'sign', V(-17.7, 2.45, 8.3)).maxDist = 14;
-  lensLabels.push(ui.label('Leads to: <span class="bad">not on any plan</span>', 'lens', V(-17.6, 1.6, 8.3)));
+  lensLabels.push(ui.label(staffOpen() ? 'Leads to: the Measures Floor<br><small>Chapter 6</small>' : 'Leads to: <span class="bad">not on any plan</span>', 'lens', V(-17.6, 1.6, 8.3)));
   interactables.push({ pos: V(-17, 0, 8.3), radius: 1.8, actions: { KeyE: { label: 'Open the staff door', btn: 'Open', fn: () => {
     flutter();
+    // Once the Back Rooms are done, the corridor behind it finally leads somewhere: Chapter 6.
+    if (staffOpen()) return ctx.goto('measures');
     return ui.dialog('Staff only', [
       'You open the door a crack. Behind it is a corridor of yellowed wallpaper and damp carpet under buzzing tubes. It turns a corner, and then another, and every turn looks like the one before.',
       'Nobody drew this on any plan. It feels like the kind of place that grows when nobody writes down why a room exists.',
       'You close the door again. Somewhere behind it, a tube flickers.',
+      `Perhaps once the guild and the festival are sorted out (${BACK.filter((k) => state.keystones.has(k)).length} of 3 keystones here), you'll feel brave enough to follow it.`,
     ]);
   } } } });
 
@@ -832,6 +837,10 @@ export function build(ctx) {
     if (f.guild >= 2) ctx.spawnKeystone('translate', V(-9.5, 1.4, -8.2));
     if (f.guild >= 5) ctx.spawnKeystone('topthree', V(TX, 1.5, TZ + 1.5));
     if (f.fest >= 3) ctx.spawnKeystone('implicit', V(LV.x, 1.4, LV.z + 2.2));
+    if (staffOpen() && !f.staffHint && !f.measIntro) {
+      f.staffHint = true; save();
+      ui.toast('The staff door in the west wall is ajar.', '', 5000);
+    }
     if (!f.backIntro) {
       f.backIntro = true; save();
       ui.dialog('Gilly, over the radio', [
@@ -846,7 +855,7 @@ export function build(ctx) {
     group, solids, interactables, update, setLens,
     title: 'The Back Rooms',
     subtitle: 'Chapter 5 · Identifying Architectural Characteristics',
-    spawns: { start: { pos: V(0, 0, 4), facing: 0 } },
+    spawns: { start: { pos: V(0, 0, 4), facing: 0 }, measures: { pos: V(-16.2, 0, 8.3), facing: -Math.PI / 2 } },
     onKeystone(id) {
       if (id === 'translate') ui.toast('Hadley would like a word at the council table.', '', 4000);
     },

@@ -868,13 +868,143 @@ def council_table():
     return p.build(rough=0.75, metal=0.05)
 
 
+# ── The Measures Floor (Chapter 6) ──
+# A quiet open-plan office: pale desks, green screens, beige steel.
+DESK, DESK_L, STEEL, BEIGE, SCREEN, SCREEN_D = 0xd9d6cc, 0xeae7dd, 0x6a7078, 0xc9c1a6, 0x7fe0a8, 0x1c3a2c
+
+
+def desk():
+    """An office desk with a chunky green-screen terminal: 1.6 x 0.8 x 1.2, centred.
+    The desk top is 0.75 above the floor; the screen faces the front (-y, +z in the game)."""
+    p = Prop('Desk')
+    W, D, H = 1.6, 0.8, 1.2
+    z0 = -H / 2
+    p.box((W, D, 0.05), (0, 0, z0 + 0.725), DESK, 0.01)                          # top
+    for sx in (-1, 1):
+        p.box((0.04, D - 0.1, 0.7), (sx * (W / 2 - 0.05), 0, z0 + 0.35), STEEL, 0.005)   # side panels
+    p.box((W - 0.1, 0.03, 0.4), (0, D / 2 - 0.08, z0 + 0.45), STEEL, 0.0)        # modesty panel
+    p.box((0.4, D - 0.15, 0.55), (0.5, 0, z0 + 0.42), BEIGE, 0.01)               # drawer pedestal
+    for i in range(3):
+        p.box((0.36, 0.01, 0.14), (0.5, -(D - 0.15) / 2 - 0.005, z0 + 0.26 + i * 0.17), DESK_L, 0.0)
+        p.box((0.1, 0.02, 0.015), (0.5, -(D - 0.15) / 2 - 0.015, z0 + 0.3 + i * 0.17), STEEL, 0.0)
+    # The terminal: a deep beige box with a small dark screen and a green glow on it.
+    p.box((0.5, 0.42, 0.4), (-0.1, 0.1, z0 + 0.98), BEIGE, 0.04)
+    p.box((0.38, 0.02, 0.27), (-0.1, -0.115, z0 + 1.0), SCREEN_D, 0.0)
+    for i in range(4):
+        p.box((0.24 - (i % 2) * 0.08, 0.005, 0.022), (-0.15 + (i % 2) * 0.04, -0.127, z0 + 1.07 - i * 0.045), SCREEN, 0.0)
+    p.box((0.3, 0.3, 0.05), (-0.1, 0.1, z0 + 0.775), BEIGE, 0.01)                 # stand
+    p.box((0.5, 0.18, 0.03), (-0.1, -0.22, z0 + 0.765), DESK_L, 0.005)           # keyboard
+    p.box((0.22, 0.28, 0.01), (0.45, -0.1, z0 + 0.755), 0xf3ecd8, 0.0, rot_z=0.15)   # a sheet of paper
+    return p.build(rough=0.7, metal=0.1)
+
+
+def terminal():
+    """A standing terminal: 0.7 x 0.5 x 1.3, centred, screen tilted towards the front (-y)."""
+    from mathutils import Matrix
+    p = Prop('Terminal')
+    p.box((0.6, 0.45, 0.08), (0, 0, -0.61), STEEL, 0.02)
+    p.box((0.42, 0.32, 0.85), (0, 0.04, -0.17), BEIGE, 0.03)
+    tmp = bmesh.new()
+    bmesh.ops.create_cube(tmp, size=1.0)
+    bmesh.ops.scale(tmp, vec=Vector((0.7, 0.42, 0.42)), verts=tmp.verts)
+    bmesh.ops.rotate(tmp, verts=tmp.verts, cent=Vector((0, 0, 0)), matrix=Matrix.Rotation(-0.5, 3, 'X'))
+    bmesh.ops.translate(tmp, vec=Vector((0, 0.02, 0.4)), verts=tmp.verts)
+    p._merge(tmp, BEIGE)
+    tmp = bmesh.new()
+    bmesh.ops.create_cube(tmp, size=1.0)
+    bmesh.ops.scale(tmp, vec=Vector((0.56, 0.02, 0.3)), verts=tmp.verts)
+    bmesh.ops.rotate(tmp, verts=tmp.verts, cent=Vector((0, 0, 0)), matrix=Matrix.Rotation(-0.5, 3, 'X'))
+    bmesh.ops.translate(tmp, vec=Vector((0, -0.18, 0.5)), verts=tmp.verts)
+    p._merge(tmp, SCREEN)
+    p.box((0.5, 0.2, 0.04), (0, -0.2, 0.24), DESK_L, 0.01)                         # keyboard ledge
+    return p.build(rough=0.6, metal=0.15)
+
+
+def cabinet():
+    """A four-drawer filing cabinet: 0.6 x 0.7 x 1.3, centred, drawers at the front (-y)."""
+    p = Prop('Cabinet')
+    p.box((0.6, 0.7, 1.3), (0, 0, 0), BEIGE, 0.02)
+    for i in range(4):
+        z = -0.48 + i * 0.32
+        p.box((0.52, 0.02, 0.27), (0, -0.355, z), 0xd6cfb6, 0.01)
+        p.box((0.16, 0.03, 0.03), (0, -0.37, z + 0.06), STEEL, 0.0)              # handle
+        p.box((0.1, 0.01, 0.05), (0, -0.37, z + 0.0), 0xf3ecd8, 0.0)             # label slot
+    p.box((0.4, 0.01, 0.1), (0.05, -0.368, 0.6), 0xffc0b0, 0.0)                   # a slip sticking out
+    return p.build(rough=0.6, metal=0.25)
+
+
+def conveyor():
+    """One section of the change pipeline's belt: 1.2 wide, 2.0 long (y), 0.8 tall, centred."""
+    p = Prop('Conveyor')
+    W, L, H = 1.2, 2.0, 0.8
+    for sx in (-1, 1):
+        p.box((0.08, L, 0.18), (sx * (W / 2 - 0.04), 0, H / 2 - 0.12), 0xd9b23a, 0.01)   # yellow side rails
+        for sy in (-1, 1):
+            p.box((0.08, 0.08, H - 0.15), (sx * (W / 2 - 0.08), sy * (L / 2 - 0.15), -0.08), STEEL, 0.01)
+    for i in range(6):
+        p.cyl(0.05, W - 0.2, (0, -L / 2 + 0.17 + i * 0.33, H / 2 - 0.1), 0x9aa0a8, axis='X', segs=8)
+    p.box((W - 0.16, L, 0.03), (0, 0, H / 2 - 0.035), 0x24272b, 0.0)              # the belt
+    p.box((W - 0.2, L - 0.3, 0.04), (0, 0, -H / 2 + 0.2), STEEL, 0.0)             # shelf below
+    return p.build(rough=0.6, metal=0.4)
+
+
+def check_arch():
+    """A check station over the belt: 2.4 wide, 0.6 deep, 2.6 tall, centred.
+    A lamp box on top shows whether a check is fitted (the game adds the light)."""
+    p = Prop('CheckArch')
+    W, D, H = 2.4, 0.6, 2.6
+    for sx in (-1, 1):
+        p.box((0.24, D, H - 0.3), (sx * (W / 2 - 0.12), 0, -0.15), DESK, 0.03)
+        p.box((0.3, D + 0.06, 0.1), (sx * (W / 2 - 0.12), 0, -H / 2 + 0.05), STEEL, 0.02)
+        for i in range(5):
+            p.box((0.02, D - 0.1, 0.03), (sx * (W / 2 - 0.25), 0, -0.6 + i * 0.25), 0x9aa0a8, 0.0)   # sensor grille
+    p.box((W, D, 0.3), (0, 0, H / 2 - 0.15), DESK, 0.03)
+    p.box((0.9, 0.04, 0.18), (0, -D / 2 - 0.01, H / 2 - 0.15), SCREEN_D, 0.0)     # display
+    p.box((0.7, 0.01, 0.06), (0, -D / 2 - 0.035, H / 2 - 0.15), SCREEN, 0.0)
+    return p.build(rough=0.55, metal=0.2)
+
+
+def fork():
+    """A doorway in the approvals corridor: 1.1 wide, 0.25 deep, 2.3 tall, centred.
+    Frame only; the game puts a dark plane in the opening. A small sign above it."""
+    p = Prop('Fork')
+    W, D, H = 1.1, 0.25, 2.3
+    frame = 0xb7a45e
+    for sx in (-1, 1):
+        p.box((0.1, D, H - 0.25), (sx * (W / 2 - 0.05), 0, -0.125), frame, 0.01)
+    p.box((W, D, 0.1), (0, 0, H / 2 - 0.3), frame, 0.01)
+    p.box((0.8, 0.04, 0.2), (0, -D / 2 - 0.01, H / 2 - 0.1), 0x2a2c22, 0.0)      # sign plate
+    p.box((0.6, 0.01, 0.05), (0, -D / 2 - 0.035, H / 2 - 0.1), 0xf3ecd8, 0.0)
+    return p.build(rough=0.85, metal=0.0)
+
+
+def diorama():
+    """The estate as planned, as a model on a table: 2.4 x 1.6 x 1.0, centred.
+    Low pale walls of a tidy floor plan on top (the game adds the drift)."""
+    p = Prop('Diorama')
+    W, D, H = 2.4, 1.6, 1.0
+    p.box((W, D, 0.08), (0, 0, H / 2 - 0.14), DESK, 0.02)
+    p.box((W - 0.2, D - 0.2, 0.02), (0, 0, H / 2 - 0.09), 0x8a9a8e, 0.0)         # the model's floor
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.box((0.08, 0.08, H - 0.18), (sx * (W / 2 - 0.15), sy * (D / 2 - 0.15), -0.09), STEEL, 0.01)
+    plan = [((1.6, 0.03, 0.12), (0, -0.45)), ((1.6, 0.03, 0.12), (0, 0.45)), ((0.03, 0.9, 0.12), (-0.8, 0)),
+            ((0.03, 0.9, 0.12), (0.8, 0)), ((0.03, 0.5, 0.12), (-0.25, -0.2)), ((0.6, 0.03, 0.12), (0.3, 0.05)),
+            ((0.03, 0.4, 0.12), (0.4, 0.25))]
+    for size, (x, y) in plan:
+        p.box(size, (x, y, H / 2 - 0.02), 0xf0eee6, 0.0)
+    p.box((0.5, 0.02, 0.12), (0, -D / 2 + 0.02, H / 2 - 0.2), 0xf3ecd8, 0.0)       # brass-less paper label
+    return p.build(rough=0.75, metal=0.05)
+
+
 if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True)
     objs = [rack(), door_frame(), platform(), crate(), plank(), deck(), rail(), gate(), partition(),
             tower(), dome_hut(), stair(), telescope(), tablet(), weight(), scale_stand(), scale_beam(), scale_pan(),
             lever(), draft_table(), workbench(), fix_board(), stall(), lantern(), parapet(),
             *[market_stall(k) for k in KINDS], arch(), plinth(), *[block(k) for k in KINDS], cart(),
-            post(), booth(), lectern(), council_table()]
+            post(), booth(), lectern(), council_table(),
+            desk(), terminal(), cabinet(), conveyor(), check_arch(), fork(), diorama()]
     for i, o in enumerate(objs):
         o.location.x = i * 6   # spread out in the file; the game re-centres each one
     os.makedirs(OUT, exist_ok=True)

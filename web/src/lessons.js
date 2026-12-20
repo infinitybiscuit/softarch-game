@@ -110,4 +110,29 @@ export const LESSONS = {
     code: '// Agreed with the guild council. Top three, in no order:\nconst drivers = ["interoperability", "agility", "feasibility"];\n\n// Considered: written down, not driving the design.\nconst considered = ["scalability", "simplicity"];',
     codeNote: 'A short list everyone signed up to beats a long ranked one that nobody agrees with.',
   },
+
+  measure: {
+    name: 'Measuring Characteristics',
+    chapter: 'Chapter 6 · Measuring and Governing Architecture Characteristics',
+    body: 'A characteristic only helps once everyone agrees what it means in numbers. "Fast" means something different to each person in the room, so write it down as a definition a machine can check: what you measure, how often, and what counts as a pass. Be wary of averages. An average can look healthy while a few people wait far too long, so measure the spread as well: how most requests do, and how bad the worst ones get. Each team sets its own targets from how its own system really behaves. Characteristics that can\'t be measured directly, like agility, are broken into parts that can.',
+    twin: 'Nobody signs an SLA that says "the link will be quick". It says 99.9% of packets under 20 ms between sites, measured every five minutes. And you graph a link\'s 95th percentile, not its average, because the average hides the spikes people ring the helpdesk about.',
+    code: '// Not "searches should be fast". Something a machine can check:\nconst times = lastHour("search");      // seconds\nconst p95 = percentile(times, 95);\nconst worst = Math.max(...times);\n\nconst pass = p95 < 1.0 && worst < 3.0;\n// Monday: average 0.64 s, and still a fail.',
+    codeNote: 'Two numbers instead of one. The second catches what the average hides.',
+  },
+  complexity: {
+    name: 'Cyclomatic Complexity',
+    chapter: 'Chapter 6 · Measuring and Governing Architecture Characteristics',
+    body: 'Some characteristics are about the code itself, and those can be measured too. Cyclomatic complexity counts the separate routes through a piece of code: start at one, and add one for every decision it makes (every if, every else-if, every loop). A function with 11 routes needs at least 11 tests to try them all, and every change risks a route nobody tried. There\'s no perfect number, but under 10 is usually acceptable and under 5 is better. When a function grows too many routes, move each group of related decisions into a smaller function that owns that one topic.',
+    twin: 'A firewall policy where every new exception goes into one long chain of rules. After a few years nobody can say which packets take which path, so nobody dares touch it. Split it into small named rule groups, and each one can be tested on its own.',
+    code: 'function approveExpense(claim) {\n  if (claim.paid) return "already paid";        // +1\n  if (claim.lines.length === 0) return "empty"; // +1\n  checkReceipt(claim);      // its own 4 routes\n  findApprover(claim);      // its own 4 routes\n  convertCurrency(claim);   // its own 3 routes\n  return "approved";\n}\n// 1 + 2 decisions: complexity 3. It was 11.',
+    codeNote: 'Same rules, same answers. Each piece is now small enough to test completely.',
+  },
+  fitness: {
+    name: 'Fitness Functions',
+    chapter: 'Chapter 6 · Measuring and Governing Architecture Characteristics',
+    body: 'Choosing characteristics is only half the job. With dozens of changes landing every week, a system drifts: a shortcut here, a loop between two modules there, until it no longer has the characteristics everyone agreed on. Checking by hand can\'t keep up. A fitness function is any check that objectively tells you whether the architecture still has one of its characteristics: no loops between modules, screens never calling the database directly, searches inside their time limit, no function over the complexity limit. Run them automatically on every change, and a broken rule is caught the day it\'s made. They must be objective: "please keep it tidy" is a wish, not a check.',
+    twin: 'Policy as code. Every new VM is checked as it\'s built (disk encrypted, no public address, owner tagged), or the build fails. Nobody waits for the annual audit to find the server someone opened to the internet in March. Some teams even switch servers off at random, on purpose, to prove the failover still works.',
+    code: '// Runs with the other tests, on every change.\ntest("screens never call the database", () => {\n  const bad = imports("screens/**")\n    .filter((i) => i.from.startsWith("database/"));\n  expect(bad).toEqual([]);\n});\n\ntest("no loops between modules", () => {\n  expect(findCycles("src/")).toEqual([]);\n});',
+    codeNote: 'It looks like an ordinary test, but it checks the shape of the system, not what the system does.',
+  },
 };

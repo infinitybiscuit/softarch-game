@@ -67,6 +67,10 @@ const MOODS = {
   backrooms: { bpm: 88, bright: 1100, drums: 0.7, mel: 0.08, arp: [1, 3], wob: 12,
     chords: [[53, 57, 61, 62], [53, 57, 58, 62], [55, 58, 62, 64], [55, 57, 61, 58]], bass: [38, 46, 43, 45],
     line: [0, 0, 1, 0, 0, 12, 0, 1] },
+  // The Measures Floor: tight and machine-like, an arpeggio on every bar, the bass ticking in octaves like a counter.
+  measures: { bpm: 112, bright: 2300, drums: 0.85, mel: 0.05, arp: [0, 1, 2, 3], wob: 2,
+    chords: [[60, 63, 67, 70], [56, 60, 63, 67], [58, 62, 65, 68], [55, 59, 62, 65]], bass: [48, 44, 46, 43],
+    line: [0, 12, 0, 12, 0, 12, 7, 12] },
 };
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 
