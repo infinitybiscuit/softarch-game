@@ -89,7 +89,7 @@ function goto(name, spawnName = 'start') {
   ui.where(world.title, world.subtitle);
   state.flags.lastWorld = name;
   save();
-  audio.hum(world.hum || 0);
+  audio.music(name);
   if (moving) audio.chime();
   fadeText.textContent = moving ? `Lift to ${world.title}` : '';
   prepare();
@@ -269,7 +269,7 @@ document.getElementById('btn-play').onclick = () => {
   document.getElementById('hud').classList.remove('hidden');
   playing = true;
   audio.unlock();
-  audio.hum(world.hum || 0);
+  audio.music(worldName);
   audio.chime();   // so you know straight away that sound is on
   document.body.classList.remove('on-title');
   if (!state.flags.metGilly) world.greet?.();
