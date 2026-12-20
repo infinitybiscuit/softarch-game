@@ -2,7 +2,7 @@
 //   Keystone "law1": cross the trench by one of two bridges and name what it traded away.
 //   Keystone "law2": find out why the strange wall is there before removing it.
 // Doors lead to the worlds: the Observatory (Chapter 2), Cable Caverns (Chapter 3) and the -ilities Bazaar
-// (Chapter 4, with the Back Rooms for Chapter 5 behind it).
+// (Chapter 4, with the Back Rooms for Chapter 5 behind it, and the Measures Floor for Chapter 6 behind their staff door).
 import * as THREE from 'three';
 import { box, boxGeo, mat, glow, moveTo } from '../build.js';
 import { actor } from '../characters.js';
@@ -131,7 +131,7 @@ export function build(ctx) {
   let talking = 0;
   const chatting = (fn) => async (...args) => { talking++; try { return await fn(...args); } finally { talking--; } };
   const gillyLbl = ui.label('Gilly', 'sign', V(-2.5, 2.4, 0));
-  const OBS = ['breadth', 'archdesign', 'tradeoffs', 'drivers'], CAV = ['cohesion', 'coupling', 'connascence'], BAZ = ['characteristics', 'leastworst'], BACK = ['translate', 'implicit', 'topthree'];
+  const OBS = ['breadth', 'archdesign', 'tradeoffs', 'drivers'], CAV = ['cohesion', 'coupling', 'connascence'], BAZ = ['characteristics', 'leastworst'], BACK = ['translate', 'implicit', 'topthree'], MEAS = ['measure', 'complexity', 'fitness'];
   const talkGilly = chatting(async () => {
     const has = (ids) => ids.filter((k) => state.keystones.has(k)).length;
     if (!state.flags.metGilly) return greet();
@@ -163,10 +163,15 @@ export function build(ctx) {
         has(BACK) ? `${has(BACK)} of ${BACK.length} keystones from the Back Rooms so far.` : 'Chapter 4 done. Now go back through the Bazaar door: the Back Rooms are open, at the north end of the square. Chapter 5.',
         'In there, nobody says what they need in architect\'s words. A guild talks about rivals and money, and a festival organiser talks about queues. You find the characteristics hiding in what they say.',
       ]);
+    } else if (has(MEAS) < MEAS.length) {
+      await ui.dialog('Gilly', [
+        has(MEAS) ? `${has(MEAS)} of ${MEAS.length} keystones from the Measures Floor so far.` : 'Chapter 5 done. Remember the staff door in the Back Rooms, the one that led somewhere nobody drew? It\'s open for you now. Chapter 6.',
+        'Behind it is a quiet office where everything is counted. Once you know which characteristics matter, you need to say what each one means in numbers, and keep checking them as the system changes.',
+      ]);
     } else {
       await ui.dialog('Gilly', [
-        'Fourteen keystones. That\'s the Prologue and Chapters 2 to 5 done.',
-        'Next in the book is Chapter 6: once you know which characteristics matter, how do you measure them, and keep the system honest as it changes? That opens in the next stage.',
+        'Seventeen keystones. That\'s the Prologue and Chapters 2 to 6 done.',
+        'Next in the book is Chapter 7: the scope of those characteristics. Does one set of them really fit the whole system, or do different parts need different ones? That opens in the next stage.',
       ]);
     }
   });
@@ -259,7 +264,7 @@ export function build(ctx) {
   const doors = [
     { x: -9, name: 'The Observatory', ch: 'Ch 2 · Architectural Thinking', open: true, world: 'observatory' },
     { x: 0, name: 'Cable Caverns', ch: 'Ch 3 · Modularity', open: true, world: 'caverns' },
-    { x: 9, name: 'The -ilities Bazaar', ch: 'Ch 4–5 · Characteristics', open: true, world: 'bazaar' },
+    { x: 9, name: 'The -ilities Bazaar', ch: 'Ch 4–6 · Characteristics', open: true, world: 'bazaar' },
   ];
   const openPortals = [];
   for (const d of doors) {

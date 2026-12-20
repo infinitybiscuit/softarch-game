@@ -338,6 +338,10 @@ CHARACTERS = {
     'porter': dict(name='Porter', skin=0x6b4630, top=0x4c6b3a, hat=0x9a6b3c, trousers=0x3a3328, wave=True),
     'clerk': dict(name='Clerk', skin=0xc68f6a, top=0x2b3a5c, collar=0xe9e2d0, hair=0x9a9a9a, glasses=True, trousers=0x2a2d36, wave=True),
     'organiser': dict(name='Organiser', skin=0xe8b48e, top=0xe8b923, hat=0x2e7d5b, trousers=0x34405a, wave=True),
+    # The Measures Floor (Chapter 6).
+    'supervisor': dict(name='Supervisor', skin=0xe8c1a0, top=0x9aa3a8, tie=0x2e5a46, neat=0xb8a37a, trousers=0x3a3f46, wave=True),
+    'developer': dict(name='Developer', skin=0xa86f4e, top=0x5a7a6a, collar=0xe9e2d0, hair=0x2a1a12, glasses=True, trousers=0x2e3440, wave=True),
+    'reviewer': dict(name='Reviewer', skin=0xf1cfb2, top=0xc9b48a, hair=0x7a4a2a, trousers=0x4a4238, wave=True),
     'gilly': dict(name='Gilly', skin=0xd9a77c, top=0x6b4fa0, collar=0xe9e2d0, hair=0xd8d8d8, beard=0xe2e2e2, glasses=True, trousers=0x3b3f48, wave=True),
 }
 
