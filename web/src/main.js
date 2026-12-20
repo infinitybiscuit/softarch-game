@@ -9,6 +9,7 @@ import { keystoneMesh } from './build.js';
 import { LOW, quality } from './look.js';
 import { createRenderer, frameStats } from './renderer.js';
 import * as perf from './perf.js';
+import * as audio from './audio.js';
 import * as hub from './worlds/hub.js';
 import * as caverns from './worlds/caverns.js';
 import * as observatory from './worlds/observatory.js';
@@ -73,6 +74,7 @@ let worldName = '';
 const pickups = [];
 
 function goto(name, spawnName = 'start') {
+  const moving = !!world;
   if (world) { scene.remove(world.group); world.dispose?.(); }
   ui.clearLabels();
   pickups.length = 0;
@@ -87,6 +89,9 @@ function goto(name, spawnName = 'start') {
   ui.where(world.title, world.subtitle);
   state.flags.lastWorld = name;
   save();
+  audio.hum(world.hum || 0);
+  if (moving) audio.chime();
+  fadeText.textContent = moving ? `Lift to ${world.title}` : '';
   prepare();
 }
 
@@ -96,6 +101,7 @@ function goto(name, spawnName = 'start') {
 // a short fade until they're all built.
 let preparing = false;
 const fade = document.getElementById('fade');
+const fadeText = document.getElementById('fade-text');
 function prepare() {
   preparing = true;
   fade.classList.add('on');
@@ -112,6 +118,7 @@ function spawnKeystone(id, pos) {
   world.group.add(mesh);
   pickups.push({ id, mesh, pos: pos.clone() });
   ui.toast('A keystone has appeared!', 'good');
+  audio.sting();
 }
 
 async function award(id) {
@@ -119,6 +126,7 @@ async function award(id) {
   state.keystones.add(id);
   save();
   await ui.lessonCard(LESSONS[id]);
+  ui.toast(`Your progress has been noted. Estate ${ui.refined(state)}% refined.`, '', 3000);
   world.onKeystone?.(id);
 }
 
@@ -260,6 +268,8 @@ document.getElementById('btn-play').onclick = () => {
   document.getElementById('title').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   playing = true;
+  audio.unlock();
+  audio.hum(world.hum || 0);
   document.body.classList.remove('on-title');
   if (!state.flags.metGilly) world.greet?.();
 };
@@ -268,9 +278,13 @@ document.getElementById('btn-reset').onclick = () => {
   location.reload();
 };
 if (!state.keystones.size) document.getElementById('btn-reset').classList.add('hidden');
+const soundBtn = document.getElementById('btn-sound');
+const showSound = () => { soundBtn.textContent = `Sound ${state.flags.mute ? 'off' : 'on'}`; audio.setMuted(!!state.flags.mute); };
+soundBtn.onclick = () => { state.flags.mute = !state.flags.mute; save(); showSound(); };
+showSound();
 
 goto(state.flags.lastWorld && WORLDS[state.flags.lastWorld] ? state.flags.lastWorld : 'hub');
 requestAnimationFrame(frame);
 
 // For automated tests: window.__game.state, .player, .goto(...) etc.
-window.__game = { state, player, goto, renderer, scene, rendererKind: view.kind, get pixelRatio() { return pixelRatio; }, award, get world() { return world; }, get worldName() { return worldName; }, cam, input };
+window.__game = { state, player, goto, renderer, scene, rendererKind: view.kind, get pixelRatio() { return pixelRatio; }, award, audio, get world() { return world; }, get worldName() { return worldName; }, cam, input };

@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import { box, boxGeo, mat, glow, moveTo } from '../build.js';
 import { actor } from '../characters.js';
-import { atmosphere, dust, halos, haloTexture, floor } from '../look.js';
+import { atmosphere, dust, halos, haloTexture, floor, tubes, poster } from '../look.js';
+import { flutter } from '../audio.js';
 import { dress, prop } from '../props.js';
 
 export function build(ctx) {
@@ -18,31 +19,39 @@ export function build(ctx) {
   const add = (o) => { const s = box(group, o); solids.push(s); return s; };
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-  // ── Atmosphere: a cool blue server hall under warm amber work lights ──
+  // ── Atmosphere: a cool blue server hall under old, humming fluorescent tubes ──
   atmosphere(ctx, group, {
     sky: [0x1a2a40, 0x142030, 0x0a0f16],
     fog: [35, 110],
     hemi: [0xb5d3ff, 0x3a2a1c, 1.1],
-    sun: { color: 0xffd9a8, intensity: 2.4, pos: [18, 30, 12], shadow: 45 },
+    sun: { color: 0xfff0c8, intensity: 2.4, pos: [18, 30, 12], shadow: 45 },
     rim: { color: 0x6fb6ff, intensity: 0.9, pos: [-20, 12, -30] },
     lamps: [
-      { color: 0xffc98a, pos: [0, 12, 0], w: 14, h: 3 },
+      { color: 0xfff0c0, pos: [0, 12, 0], w: 14, h: 3 },
       { color: 0x6fb6ff, pos: [-14, 4, -10], w: 4, h: 8 },
       { color: 0x6fb6ff, pos: [14, 4, -10], w: 4, h: 8 },
     ],
     envIntensity: 0.7,
   });
   const drift = dust(group, { count: 140, box: [40, 6, 42], centre: [0, 3, -9], color: 0xffe2b8, size: 0.1 });
-  // Warm pools of light on the floor where work lamps would hang. Just soft
+  // Pale pools of light on the floor, as if from tubes overhead. Just soft
   // decals: floating lamp bars read as bright stripes on a phone.
   for (const z of [-22, -9, 4]) {
     const pool = new THREE.Mesh(new THREE.PlaneGeometry(16, 12), new THREE.MeshBasicMaterial({
-      map: haloTexture(), color: 0xffc98a, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false,
+      map: haloTexture(), color: 0xfff0c0, transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending, depthWrite: false,
     }));
     pool.rotation.x = -Math.PI / 2;
     pool.position.set(0, 0.03, z);
     group.add(pool);
   }
+
+  // Tubes along the tops of the walls. They buzz, and now and then one catches.
+  const tubeSpots = [];
+  for (let z = -24; z <= 8; z += 8) tubeSpots.push([-19.88, 3.7, z, Math.PI / 2]);
+  for (let x = -14; x <= 14; x += 7) tubeSpots.push([x, 3.7, 11.88, 0]);
+  for (const z of [-26, -16]) tubeSpots.push([19.88, 3.7, z, Math.PI / 2]);
+  for (const x of [-15.5, 15.5]) tubeSpots.push([x, 5.5, -29.88, 0]);
+  const flicker = tubes(group, tubeSpots, { onFlicker: flutter });
 
   // ── Floor, walls and the trench ──
   const hallFloor = add({ x: 0, z: -9, top: 0, w: 40, h: 1, d: 42, color: 0x4a5561 });   // main hall floor (x -20..20, z -30..12)
@@ -166,6 +175,7 @@ export function build(ctx) {
     await ui.dialog('Gilly', [
       'Ah, you must be the new owner. Welcome to the Old Data Centre. You\'ve inherited all of it, and the software it runs.',
       'You know racks, networks, storage and failover better than most developers ever will. Software architecture is the same kind of thinking, just one layer up, inside the application.',
+      'Whatever you were doing before you came in, leave it at the lift. Down here there\'s only the estate, and the work. The work is important, even on the days nobody can tell you why.',
       'First lesson. Everything in architecture is a trade-off. Cross the trench to the east by either bridge, then tell the console what your choice cost you.',
       'Second lesson. There\'s a wall on the west side that someone wants removed. Before you change anything, find out why it was built.',
       ctx.touch ? 'Move with the joystick, drag anywhere to look around, and tap Use when something is nearby. Off you go.' : 'Walk with WASD or the arrows, Space to jump, drag to look around, E to use things. Off you go.',
@@ -236,6 +246,15 @@ export function build(ctx) {
     ctx.spawnKeystone('law2', V(-11.4, 1.1, -10.8));
   } } } });
 
+  // ── A framed motto by the doors, left by whoever built the place ──
+  const motto = poster(['Every rack was racked', 'for a reason.'], { small: 'from the Founder\'s Handbook, page 1', w: 2.4, h: 1.4 });
+  motto.position.set(-15, 2.6, -29.97);
+  group.add(motto);
+  interactables.push({ pos: V(-15, 0, -28.2), radius: 2, actions: { KeyE: { label: 'Read the framed motto', btn: 'Read', fn: () => ui.dialog('A framed motto', [
+    '"Every rack was racked for a reason." From the Founder\'s Handbook, page 1.',
+    'The handbook has three hundred pages. Nobody you\'ve met has read past this one, but everyone agrees it is very important.',
+  ]) } } });
+
   // ── Doors on the north wall ──
   const doors = [
     { x: -9, name: 'The Observatory', ch: 'Ch 2 · Architectural Thinking', open: true, world: 'observatory' },
@@ -279,6 +298,7 @@ export function build(ctx) {
   function update(dt, t) {
     blink(t);
     drift(t);
+    flicker(t);
     // Gilly turns to face you when you come close, waves while you're new here, and gestures while talking.
     const gp = ctx.player.pos;
     const dx = gp.x - gilly.position.x, dz = gp.z - gilly.position.z;
@@ -305,6 +325,7 @@ export function build(ctx) {
     title: 'The Old Data Centre',
     subtitle: 'Prologue · Chapter 1',
     greet,
+    hum: 1,
     spawns: {
       start: { pos: V(0, 0, 4), facing: 0 },
       caverns: { pos: V(0, 0, -26), facing: Math.PI },

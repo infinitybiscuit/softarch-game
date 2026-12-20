@@ -280,3 +280,61 @@ export function floor(s, solids, opts = {}) {
   s.mesh.material = m;
   return m;
 }
+
+// ── Fluorescent tubes on the walls ──
+// Long pale strips in one draw call. Every so often one tube catches and
+// flickers, the way old ones do. spots: [x, y, z, turn] for each tube.
+// Call the returned function every frame; onFlicker runs as a flicker starts.
+export function tubes(group, spots, { color = 0xfff2c8, length = 1.8, onFlicker = null } = {}) {
+  const geo = new THREE.BoxGeometry(length, 0.09, 0.09);
+  const m = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true });
+  const mesh = new THREE.InstancedMesh(geo, m, spots.length);
+  const base = new THREE.Color(color).multiplyScalar(1.6);
+  const off = new THREE.Color(color).multiplyScalar(0.25);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3();
+  spots.forEach(([x, y, z, r], i) => {
+    mesh.setMatrixAt(i, m4.compose(at.set(x, y, z), q.setFromAxisAngle(up, r || 0), one));
+    mesh.setColorAt(i, base);   // before the first frame, or WebGPU ignores instance colours
+  });
+  group.add(mesh);
+  const hp = [], hc = [];
+  const c = new THREE.Color(color);
+  for (const [x, y, z] of spots) { hp.push(x, y, z); hc.push(c.r * 0.6, c.g * 0.6, c.b * 0.6); }
+  const glowPts = halos(hp, hc, 1.4);
+  group.add(glowPts);
+  let who = -1, until = 0, next = 4 + Math.random() * 6;
+  return (t) => {
+    if (LOW || !spots.length) return;
+    if (who < 0 && t > next) {
+      who = Math.floor(Math.random() * spots.length);
+      until = t + 0.5 + Math.random() * 0.9;
+      onFlicker?.();
+    }
+    if (who < 0) return;
+    const done = t > until;
+    const on = done || Math.sin(t * 61) + Math.sin(t * 23) > 0.4;
+    mesh.setColorAt(who, on ? base : off);
+    mesh.instanceColor.needsUpdate = true;
+    const k = on ? 0.6 : 0.05;
+    glowPts.geometry.attributes.color.setXYZ(who, c.r * k, c.g * k, c.b * k);
+    glowPts.geometry.attributes.color.needsUpdate = true;
+    if (done) { who = -1; next = t + 6 + Math.random() * 10; }
+  };
+}
+
+// A framed sign drawn onto a canvas: a few lines of text on a pale card.
+export function poster(lines, { w = 2.4, h = 1.5, bg = '#e9ecdf', ink = '#1d3b36', small = '' } = {}) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = Math.round(512 * h / w);
+  const g = c.getContext('2d');
+  g.fillStyle = '#20262b'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = bg; g.fillRect(14, 14, c.width - 28, c.height - 28);
+  g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const size = Math.min(46, (c.height - 90) / lines.length * 0.7);
+  g.font = `600 ${size}px Georgia, 'Times New Roman', serif`;
+  lines.forEach((l, i) => g.fillText(l, c.width / 2, c.height / 2 - (lines.length - 1) * size * 0.65 + i * size * 1.3 - (small ? 14 : 0)));
+  if (small) { g.font = `italic 22px Georgia, serif`; g.globalAlpha = 0.7; g.fillText(small, c.width / 2, c.height - 48); }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }));
+}

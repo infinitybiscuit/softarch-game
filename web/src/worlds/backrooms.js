@@ -14,7 +14,8 @@
 import * as THREE from 'three';
 import { box, boxGeo, mat, glow } from '../build.js';
 import { actor } from '../characters.js';
-import { atmosphere, dust, halo, halos, floor } from '../look.js';
+import { atmosphere, dust, halo, halos, floor, tubes } from '../look.js';
+import { flutter } from '../audio.js';
 import { dress, prop } from '../props.js';
 
 // ── The guild hall ──
@@ -154,6 +155,30 @@ export function build(ctx) {
     for (const [x, z] of lamps) { hp.push(x, 1.4, z); hc.push(1, 0.72, 0.4); }
     group.add(halos(hp, hc, 1.6));
   }
+
+  // Someone has screwed old office tubes to the walls since. They hum.
+  const tubeSpots = [];
+  for (const z of [-11, -3, 4.5]) tubeSpots.push([-17.88, 2.85, z, Math.PI / 2], [17.88, 2.85, z + 1.5, Math.PI / 2]);
+  for (const x of [-12, 9]) tubeSpots.push([x, 2.85, -15.88, 0]);
+  const flicker = tubes(group, tubeSpots, { onFlicker: flutter, length: 1.5 });
+
+  // A narrow door marked for staff. Behind it the corridor goes on further than it should.
+  const staff = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.1, 1.0), mat(0xb9a86a, { roughness: 0.9 }));
+  staff.position.set(-17.95, 1.05, 8.3);
+  group.add(staff);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), mat(0x8a8f96, { metalness: 0.8, roughness: 0.3 }));
+  knob.position.set(-17.88, 1.0, 7.95);
+  group.add(knob);
+  ui.label('Staff only', 'sign', V(-17.7, 2.45, 8.3)).maxDist = 14;
+  lensLabels.push(ui.label('Leads to: <span class="bad">not on any plan</span>', 'lens', V(-17.6, 1.6, 8.3)));
+  interactables.push({ pos: V(-17, 0, 8.3), radius: 1.8, actions: { KeyE: { label: 'Open the staff door', btn: 'Open', fn: () => {
+    flutter();
+    return ui.dialog('Staff only', [
+      'You open the door a crack. Behind it is a corridor of yellowed wallpaper and damp carpet under buzzing tubes. It turns a corner, and then another, and every turn looks like the one before.',
+      'Nobody drew this on any plan. It feels like the kind of place that grows when nobody writes down why a room exists.',
+      'You close the door again. Somewhere behind it, a tube flickers.',
+    ]);
+  } } } });
 
   // ── The way in from the Bazaar, and back ──
   const portal = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.16, 8, 24), glow(0xffc98a, 1.2));
@@ -720,6 +745,7 @@ export function build(ctx) {
   const tmpA = V(), tmpB = V();
   function update(dt, t) {
     drift(t);
+    flicker(t);
     // The string you're carrying runs from its post to your hand.
     if (holding) {
       tmpB.set(player.pos.x, player.pos.y + 1.1, player.pos.z);
@@ -818,6 +844,7 @@ export function build(ctx) {
 
   return {
     group, solids, interactables, update, setLens,
+    hum: 0.6,
     title: 'The Back Rooms',
     subtitle: 'Chapter 5 · Identifying Architectural Characteristics',
     spawns: { start: { pos: V(0, 0, 4), facing: 0 } },
