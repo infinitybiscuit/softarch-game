@@ -169,6 +169,13 @@ def build_body(look):
         ap = material(look['name'] + '_apron', look['apron'], 0.85)
         parts.append(box((0.5, 0.06, 0.62), (0, 0.19, 0.98), ap, 'spine', 0.03, 1))
         parts.append(box((0.62, 0.38, 0.05), (0, 0, 1.28), ap, 'spine', 0.02, 1))   # apron strap
+    if look.get('tie'):
+        # A narrow dark tie on a buttoned-up shirt: a little collar, a knot and a long thin blade.
+        tie = material(look['name'] + '_tie', look['tie'], 0.5)
+        parts.append(box((0.3, 0.3, 0.05), (0, 0.03, 1.335), top, 'spine', 0.02, 1))      # shirt collar
+        parts.append(box((0.07, 0.04, 0.06), (0, 0.185, 1.29), tie, 'spine', 0.015))      # knot
+        parts.append(box((0.05, 0.03, 0.36), (0, 0.19, 1.08), tie, 'spine', 0.01))        # blade
+        parts.append(box((0.07, 0.03, 0.05), (0, 0.19, 0.89), tie, 'spine', 0.015))       # tip
     if look.get('collar'):
         c = material(look['name'] + '_collar', look['collar'], 0.7)
         parts.append(box((0.4, 0.3, 0.06), (0, 0, 1.34), c, 'spine', 0.03, 1))
@@ -195,6 +202,11 @@ def build_body(look):
         parts.append(dome(0.26, (0, -0.02, 1.72), hair, 'head', scale=(1, 1, 0.55)))
         for side in (1, -1):
             parts.append(box((0.05, 0.2, 0.12), (0.235 * side, -0.06, 1.66), hair, 'head', 0.02))
+    if look.get('neat'):
+        # Short, neat, side-parted hair: a close cap, trimmed sides and a sweep at the front.
+        neat = material(look['name'] + '_neat', look['neat'], 0.35)
+        parts.append(dome(0.262, (0, -0.015, 1.665), neat, 'head', scale=(1, 1.04, 0.66)))   # a close cap down to the temples
+        parts.append(box((0.34, 0.1, 0.06), (0.04, 0.17, 1.8), neat, 'head', 0.025, 1))         # sweep at the front
     if look.get('beard'):
         beard = material(look['name'] + '_beard', look['beard'], 0.95)
         parts.append(box((0.44, 0.14, 0.2), (0, 0.17, 1.42), beard, 'head', 0.07, 1))
@@ -319,7 +331,8 @@ def export(rig, filename):
 
 
 CHARACTERS = {
-    'engineer': dict(name='Engineer', skin=0xe2a982, top=0xf07a24, stripe=True, hat=0xffcf2e, trousers=0x2d3a52),
+    # The player: a red shirt, a thin black tie and neat dark hair (a nod to 1970s synth-pop stage wear).
+    'engineer': dict(name='Engineer', skin=0xe2a982, top=0xc8202a, tie=0x14161a, neat=0x1c1712, trousers=0x1a1c22),
     'merchant': dict(name='Merchant', skin=0x8d5a3b, top=0x2f8f83, apron=0xe9dcc0, hair=0x2a1d17, trousers=0x4a3b2e, wave=True),
     'florist': dict(name='Florist', skin=0xf0c4a0, top=0xd0527a, apron=0x6fae5a, hair=0xc4642c, trousers=0x3e3550, wave=True),
     'porter': dict(name='Porter', skin=0x6b4630, top=0x4c6b3a, hat=0x9a6b3c, trousers=0x3a3328, wave=True),

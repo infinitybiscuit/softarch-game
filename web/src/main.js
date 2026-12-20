@@ -270,6 +270,7 @@ document.getElementById('btn-play').onclick = () => {
   playing = true;
   audio.unlock();
   audio.hum(world.hum || 0);
+  audio.chime();   // so you know straight away that sound is on
   document.body.classList.remove('on-title');
   if (!state.flags.metGilly) world.greet?.();
 };
@@ -280,7 +281,7 @@ document.getElementById('btn-reset').onclick = () => {
 if (!state.keystones.size) document.getElementById('btn-reset').classList.add('hidden');
 const soundBtn = document.getElementById('btn-sound');
 const showSound = () => { soundBtn.textContent = `Sound ${state.flags.mute ? 'off' : 'on'}`; audio.setMuted(!!state.flags.mute); };
-soundBtn.onclick = () => { state.flags.mute = !state.flags.mute; save(); showSound(); };
+soundBtn.onclick = () => { state.flags.mute = !state.flags.mute; save(); showSound(); if (!state.flags.mute) { audio.unlock(); audio.chime(); } };
 showSound();
 
 goto(state.flags.lastWorld && WORLDS[state.flags.lastWorld] ? state.flags.lastWorld : 'hub');
