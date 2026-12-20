@@ -1,4 +1,4 @@
-// The player: a hard-hatted engineer who can run and jump, plus simple
+// The player: a neat engineer in a red shirt and thin black tie who can run and jump, plus simple
 // box collisions (stand on tops, get pushed out of sides, ride moving platforms).
 import * as THREE from 'three';
 import { actor } from './characters.js';
@@ -15,7 +15,7 @@ export class Player {
   constructor(scene) {
     // A soft disc under the player instead of a real shadow: cheaper, and it
     // shows exactly where you'll land.
-    this.actor = actor('engineer', { body: 0xd9822b, hat: 0xffd23f }, { shadow: false });
+    this.actor = actor('engineer', { body: 0xc8202a, hat: null }, { shadow: false });
     this.mesh = this.actor.group;
     scene.add(this.mesh);
     this.blob = blobShadow(1.3);
