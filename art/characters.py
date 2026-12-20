@@ -321,6 +321,8 @@ def export(rig, filename):
 CHARACTERS = {
     'engineer': dict(name='Engineer', skin=0xe2a982, top=0xf07a24, stripe=True, hat=0xffcf2e, trousers=0x2d3a52),
     'merchant': dict(name='Merchant', skin=0x8d5a3b, top=0x2f8f83, apron=0xe9dcc0, hair=0x2a1d17, trousers=0x4a3b2e, wave=True),
+    'florist': dict(name='Florist', skin=0xf0c4a0, top=0xd0527a, apron=0x6fae5a, hair=0xc4642c, trousers=0x3e3550, wave=True),
+    'porter': dict(name='Porter', skin=0x6b4630, top=0x4c6b3a, hat=0x9a6b3c, trousers=0x3a3328, wave=True),
     'gilly': dict(name='Gilly', skin=0xd9a77c, top=0x6b4fa0, collar=0xe9e2d0, hair=0xd8d8d8, beard=0xe2e2e2, glasses=True, trousers=0x3b3f48, wave=True),
 }
 

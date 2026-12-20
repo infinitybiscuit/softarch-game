@@ -12,6 +12,9 @@ Play it: https://infinitybiscuit.github.io/softarch-game/
   - **Architecture versus design:** sort a pile of decisions between the architect's table and the developers' bench, by how hard each one is to undo.
   - **Analysing trade-offs:** load a giant balance with the strengths of one-to-one queues and a broadcast topic, then let the brief tip it.
   - **Business drivers:** Pell the lamp seller needs the shop to be "fast". Ask the right questions to find out which kind of fast.
+- **The -ilities Bazaar, Chapter 4: Architecture Characteristics Defined.** A night market where four stalls each trade one family of qualities a whole system can have. There are two keystones:
+  - **Architecture characteristics:** help Rafi the porter unload the town's wish lists. Qualities go to the stall for their family (operational, structural, cloud or cross-cutting). Plain features go on the developers' feature list instead.
+  - **The least-worst architecture:** Tamsin the florist wants the best of everything. Build it all into her system and watch it fall under its own weight, then build only the three things her shop can't do without.
 - **Cable Caverns, Chapter 3: Modularity.** Platforms are modules and cables are dependencies. Land on one and everything wired to it sways. There are three keystones:
   - **Cohesion:** sort the "Utils" pile into rooms.
   - **Coupling:** use the patch panel to cut accidental cables and socket the real ones until the change cost is low enough to open the exit.
