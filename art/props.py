@@ -669,11 +669,130 @@ def parapet():
 
 
 
+# ── The -ilities Bazaar (Chapter 4) ──
+# One colour per kind of architecture characteristic.
+KINDS = {
+    'Op': (0xe67e22, 0xf6c08a),       # operational: orange
+    'Struct': (0x3b7bd4, 0xa9c8f0),   # structural: blue
+    'Cloud': (0x7fc4e8, 0xf3f7fb),    # cloud: sky and white
+    'Cross': (0x2e9e6a, 0xa8dcc0),    # cross-cutting: green
+}
+CLOTH = 0xe9dcc0
+
+
+def market_stall(kind):
+    """A market stall for one kind of characteristic. Placed by hand: origin on the ground at the
+    middle of the counter. Counter 3 x 1.2 x 1.1, front (where customers stand) towards -y.
+    Striped awning in the kind's colours, a back shelf, and a blank sign board over the front.
+    """
+    c1, c2 = KINDS[kind]
+    p = Prop('MarketStall' + kind)
+    p.box((3.0, 1.2, 1.0), (0, 0, 0.5), WOOD, 0.03)
+    p.box((3.1, 1.3, 0.1), (0, 0, 1.05), WOOD_D, 0.02)                            # counter top
+    p.box((3.02, 0.02, 0.5), (0, -0.61, 0.55), c1, 0.0)                           # cloth hung on the front
+    for i in range(7):
+        p.box((0.2, 0.025, 0.12), (-1.35 + i * 0.45, -0.62, 0.26), c2, 0.0)        # its scalloped hem
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.box((0.1, 0.1, 2.9 if sy > 0 else 2.6), (sx * 1.45, sy * 0.55, 1.45 if sy > 0 else 1.3), WOOD_D, 0.01)
+    p.box((2.9, 0.35, 0.06), (0, 0.45, 1.75), WOOD, 0.01)                         # back shelf
+    p.box((2.9, 0.06, 0.5), (0, 0.6, 1.98), WOOD_D, 0.01)
+    from mathutils import Matrix
+    for i in range(8):                                                           # sloping striped awning
+        tmp = bmesh.new()
+        bmesh.ops.create_cube(tmp, size=1.0)
+        bmesh.ops.scale(tmp, vec=Vector((3.4 / 8, 1.9, 0.05)), verts=tmp.verts)
+        bmesh.ops.rotate(tmp, verts=tmp.verts, cent=Vector((0, 0, 0)), matrix=Matrix.Rotation(-0.28, 3, 'X'))
+        bmesh.ops.translate(tmp, vec=Vector((-1.7 + (i + 0.5) * 3.4 / 8, -0.15, 2.85)), verts=tmp.verts)
+        p._merge(tmp, c1 if i % 2 else c2)
+    for i in range(9):                                                           # pennants along the awning's edge
+        x = -1.6 + i * 0.4
+        p.frustum(0.1, 0.0, 0.22, (x, -1.06, 2.46), c2 if i % 2 else c1, segs=3, spin=math.pi / 2)
+    p.box((1.6, 0.06, 0.45), (0, -0.95, 2.2), CLOTH, 0.02)                        # sign board under the awning
+    p.box((1.7, 0.07, 0.06), (0, -0.95, 2.45), c1, 0.0)
+    for sx in (-1, 1):
+        p.beam((sx * 0.7, -0.95, 2.45), (sx * 0.7, -1.0, 2.62), 0.015, IRON)
+    return p.build(rough=0.8, metal=0.05)
+
+
+def arch():
+    """The bazaar's gateway. Placed by hand: origin on the ground at the middle of the opening.
+    Two pillars 0.8 x 0.8 x 4.2 at x = +-3, a curved lintel on top, lamps on the pillars.
+    """
+    p = Prop('Arch')
+    for sx in (-1, 1):
+        p.box((0.9, 0.9, 0.4), (sx * 3, 0, 0.2), STONE_D, 0.04)
+        p.box((0.8, 0.8, 3.6), (sx * 3, 0, 2.2), STONE, 0.04)
+        for i in range(6):
+            p.box((0.82, 0.82, 0.03), (sx * 3, 0, 0.7 + i * 0.6), MORTAR, 0.0)
+        p.box((0.95, 0.95, 0.25), (sx * 3, 0, 4.1), STONE_L, 0.04)
+        p.box((0.22, 0.22, 0.32), (sx * 3, -0.52, 3.0), WARM, 0.0)                 # lamp on the pillar
+        p.frustum(0.2, 0.04, 0.14, (sx * 3, -0.52, 3.24), IRON, segs=4, spin=math.pi / 4)
+        p.box((0.06, 0.2, 0.06), (sx * 3, -0.42, 2.84), IRON, 0.0)
+    for i in range(11):                                                          # the curved top, in stone blocks
+        a = math.pi * (i + 0.5) / 11
+        x, z = -math.cos(a) * 3.0, 4.2 + math.sin(a) * 1.0
+        p.box((0.62, 0.7, 0.45), (x, 0, z), STONE_L if i % 2 else STONE, 0.03, rot_z=0)
+    p.box((2.6, 0.12, 0.6), (0, -0.4, 4.75), WOOD_D, 0.02)                        # name board
+    p.box((2.4, 0.04, 0.45), (0, -0.47, 4.75), CLOTH, 0.0)
+    for i, (k, (c1, c2)) in enumerate(KINDS.items()):                            # four coloured flags on top
+        x = -1.5 + i * 1.0
+        p.beam((x, 0, 5.1), (x, 0, 6.0), 0.04, IRON)
+        p.box((0.5, 0.02, 0.32), (x + 0.26, 0, 5.8), c1, 0.0)
+    return p.build(rough=0.85, metal=0.05)
+
+
+def plinth():
+    """The build yard plinth where the system is stacked: 4 x 4 x 0.8, centred on its box."""
+    p = Prop('Plinth')
+    p.box((4.0, 4.0, 0.5), (0, 0, -0.15), STONE_D, 0.05)
+    p.box((3.6, 3.6, 0.3), (0, 0, 0.25), STONE, 0.04)
+    p.cyl(1.0, 0.04, (0, 0, 0.41), BRASS, segs=24)                                # brass ring the system stands on
+    p.cyl(0.92, 0.05, (0, 0, 0.42), STONE_L, segs=24)
+    for a in range(4):                                                           # corner bollards
+        x, y = (1 if a % 2 else -1) * 1.65, (1 if a // 2 else -1) * 1.65
+        p.cyl(0.12, 0.4, (x, y, 0.6), BRASS_D, segs=8)
+        p.cyl(0.14, 0.05, (x, y, 0.8), BRASS, segs=8)
+    return p.build(rough=0.8, metal=0.15)
+
+
+def block(kind):
+    """One characteristic, built into the system: 1.4 x 1.4 x 0.6, centred. Stone with bands in the kind's colour."""
+    c1, c2 = KINDS[kind]
+    p = Prop('Block' + kind)
+    p.box((1.36, 1.36, 0.56), (0, 0, 0), STONE_L, 0.05)
+    p.box((1.4, 1.4, 0.12), (0, 0, 0.08), c1, 0.02)
+    for sx in (-1, 1):
+        p.box((0.3, 0.02, 0.3), (sx * 0.4, -0.7, -0.12), c2, 0.0)
+        p.box((0.02, 0.3, 0.3), (0.7, sx * 0.4, -0.12), c2, 0.0)
+        p.box((0.3, 0.02, 0.3), (sx * 0.4, 0.7, -0.12), c2, 0.0)
+        p.box((0.02, 0.3, 0.3), (-0.7, sx * 0.4, -0.12), c2, 0.0)
+    return p.build(rough=0.7, metal=0.1)
+
+
+def cart():
+    """The porter's handcart that brings the requests in: 2.2 x 1.4, bed top at 0.9. Centred on its box (h 0.9)."""
+    p = Prop('Cart')
+    p.box((2.2, 1.4, 0.12), (0, 0, 0.39), WOOD, 0.02)                             # the bed
+    for sy in (-1, 1):
+        p.box((2.2, 0.08, 0.3), (0, sy * 0.66, 0.3), WOOD_D, 0.01)                # side boards
+    p.box((0.08, 1.4, 0.3), (-1.06, 0, 0.3), WOOD_D, 0.01)
+    for sy in (-1, 1):
+        p.cyl(0.38, 0.08, (0.15, sy * 0.78, -0.07), WOOD_D, axis='Y', segs=14)    # wheels
+        p.cyl(0.3, 0.09, (0.15, sy * 0.78, -0.07), WOOD, axis='Y', segs=14)
+        p.cyl(0.07, 0.12, (0.15, sy * 0.8, -0.07), IRON, axis='Y', segs=8)
+        p.beam((1.05, sy * 0.5, 0.33), (1.9, sy * 0.5, 0.1), 0.07, WOOD_D)        # handles
+    p.cyl(0.04, 1.7, (0.15, 0, -0.07), IRON, axis='Y', segs=6)                    # axle
+    p.beam((-0.9, 0, 0.33), (-0.9, 0, -0.45), 0.08, WOOD_D)                       # rest leg
+    return p.build(rough=0.85, metal=0.05)
+
+
 if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True)
     objs = [rack(), door_frame(), platform(), crate(), plank(), deck(), rail(), gate(), partition(),
             tower(), dome_hut(), stair(), telescope(), tablet(), weight(), scale_stand(), scale_beam(), scale_pan(),
-            lever(), draft_table(), workbench(), fix_board(), stall(), lantern(), parapet()]
+            lever(), draft_table(), workbench(), fix_board(), stall(), lantern(), parapet(),
+            *[market_stall(k) for k in KINDS], arch(), plinth(), *[block(k) for k in KINDS], cart()]
     for i, o in enumerate(objs):
         o.location.x = i * 6   # spread out in the file; the game re-centres each one
     os.makedirs(OUT, exist_ok=True)

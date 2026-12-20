@@ -1,7 +1,7 @@
 // THE HUB: the Old Data Centre, plus the Prologue (Chapter 1).
 //   Keystone "law1": cross the trench by one of two bridges and name what it traded away.
 //   Keystone "law2": find out why the strange wall is there before removing it.
-// Doors lead to the worlds. The Observatory (Chapter 2) and Cable Caverns (Chapter 3) are open.
+// Doors lead to the worlds: the Observatory (Chapter 2), Cable Caverns (Chapter 3) and the -ilities Bazaar (Chapter 4).
 import * as THREE from 'three';
 import { box, boxGeo, mat, glow, moveTo } from '../build.js';
 import { actor } from '../characters.js';
@@ -121,7 +121,7 @@ export function build(ctx) {
   let talking = 0;
   const chatting = (fn) => async (...args) => { talking++; try { return await fn(...args); } finally { talking--; } };
   const gillyLbl = ui.label('Gilly', 'sign', V(-2.5, 2.4, 0));
-  const OBS = ['breadth', 'archdesign', 'tradeoffs', 'drivers'], CAV = ['cohesion', 'coupling', 'connascence'];
+  const OBS = ['breadth', 'archdesign', 'tradeoffs', 'drivers'], CAV = ['cohesion', 'coupling', 'connascence'], BAZ = ['characteristics', 'leastworst'];
   const talkGilly = chatting(async () => {
     const has = (ids) => ids.filter((k) => state.keystones.has(k)).length;
     if (!state.flags.metGilly) return greet();
@@ -143,10 +143,15 @@ export function build(ctx) {
         'Down there every module is wired to others. Land on one and everything wired to it shakes. Sound familiar? It\'s the NAS share all ten VMs mount, but in code.',
         'Turn on your Lens. It shows which cables are real needs and which are accidents.',
       ]);
+    } else if (has(BAZ) < BAZ.length) {
+      await ui.dialog('Gilly', [
+        has(BAZ) ? 'One keystone from the Bazaar so far. Tamsin the florist is still waiting for her shop.' : 'Chapter 3 done. The right-hand door is open now: the -ilities Bazaar, Chapter 4.',
+        'You know the two halves of a service contract: what the service does, and the SLA that says how well. Software has the same two halves, and the second half is where architects earn their keep.',
+      ]);
     } else {
       await ui.dialog('Gilly', [
-        'Nine keystones. That\'s the Prologue, Chapter 2 and Chapter 3 done.',
-        'The -ilities Bazaar opens in the next stage. Until then, go back to the Caverns and see if you can get the change cost even lower.',
+        'Eleven keystones. That\'s the Prologue and Chapters 2, 3 and 4 done.',
+        'The Bazaar\'s back rooms open in the next stage, for Chapter 5: working out which qualities a system needs when nobody says them out loud.',
       ]);
     }
   });
@@ -229,7 +234,7 @@ export function build(ctx) {
   const doors = [
     { x: -9, name: 'The Observatory', ch: 'Ch 2 · Architectural Thinking', open: true, world: 'observatory' },
     { x: 0, name: 'Cable Caverns', ch: 'Ch 3 · Modularity', open: true, world: 'caverns' },
-    { x: 9, name: 'The -ilities Bazaar', ch: 'Ch 4–5 · coming soon', open: false },
+    { x: 9, name: 'The -ilities Bazaar', ch: 'Ch 4 · Characteristics Defined', open: true, world: 'bazaar' },
   ];
   const openPortals = [];
   for (const d of doors) {
@@ -298,6 +303,7 @@ export function build(ctx) {
       start: { pos: V(0, 0, 4), facing: 0 },
       caverns: { pos: V(0, 0, -26), facing: Math.PI },
       observatory: { pos: V(-9, 0, -26), facing: Math.PI },
+      bazaar: { pos: V(9, 0, -26), facing: Math.PI },
     },
     dispose() { gillyLbl.el.remove(); },
   };

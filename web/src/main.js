@@ -12,8 +12,9 @@ import * as perf from './perf.js';
 import * as hub from './worlds/hub.js';
 import * as caverns from './worlds/caverns.js';
 import * as observatory from './worlds/observatory.js';
+import * as bazaar from './worlds/bazaar.js';
 
-const WORLDS = { hub, observatory, caverns };
+const WORLDS = { hub, observatory, caverns, bazaar };
 const SAVE_KEY = 'softarch-keystone-v1';
 
 // ── Saved progress ──

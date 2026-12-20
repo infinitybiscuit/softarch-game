@@ -69,4 +69,20 @@ export const LESSONS = {
     code: '// Before: two lifts share one magic number\nliftA.stopAt(7);\nliftB.stopAt(7);\n\n// After: each meaning has its own name\nconst LIFT_A_STOP = 5.5;  // the ledge\nconst LIFT_B_STOP = 7;    // the roof hatch\nliftA.stopAt(LIFT_A_STOP);\nliftB.stopAt(LIFT_B_STOP);',
     codeNote: 'Same numbers, but now each one says what it means, and changing one cannot break the other.',
   },
+  characteristics: {
+    name: 'Architecture Characteristics',
+    chapter: 'Chapter 4 · Architecture Characteristics Defined',
+    body: 'Every system has two kinds of requirement. What it does: the features, which come from the business problem itself. And how well it has to do it: stay up, cope with crowds, keep secrets, be easy to change. The second kind are architecture characteristics, often called the -ilities. Something counts as one when it isn\'t part of the business problem, when supporting it changes how the system has to be built, and when the system would fail without it. They come in families: operational (how it runs), structural (how the code is built), cloud (how it uses the cloud) and cross-cutting (concerns like security and accessibility that reach into every part).',
+    twin: 'A service contract has two halves: the service description and the SLA. Nobody sizes a cluster from the description. The uptime, RPO and RTO decide how many nodes and sites you build.',
+    code: '// A feature: one thing the shop does, in one place.\nfunction priceInEuros(order) {\n  return order.total * rates.EUR;\n}\n\n// A characteristic: "keep card numbers secret"\n// isn\'t one function. It turns up everywhere.\napp.use(requireHttps);             // every request\ndb.encrypt("cards.number");        // the storage\nlogs.hide(/\\d{16}/);               // even the logs',
+    codeNote: 'A feature lives in one place. A characteristic shapes many, which is why it\'s the architect\'s concern.',
+  },
+  leastworst: {
+    name: 'The Least-Worst Architecture',
+    chapter: 'Chapter 4 · Architecture Characteristics Defined',
+    body: 'Every characteristic you support has a price: more parts, more to test, more that can fail. Many of them pull against each other, too. Every security check costs a little speed, and every plug-in point adds a hop. Try to support them all and the design sinks under its own weight. So architects don\'t chase the best architecture, because there isn\'t one. They pick the few characteristics the system can\'t do without, and aim for the least-worst design that delivers them, kept simple enough to change when the needs change.',
+    twin: 'You don\'t build every service as an active-active, multi-site, encrypted, five-nines cluster. You give each service the tier it needs, because platinum for everything is unaffordable and nobody could run it.',
+    code: '// Not this: every option on, "to be safe".\nconst shop = new Shop({\n  regions: 3, autoscale: true, cache: "everywhere",\n  plugins: true, failover: "active-active",\n});\n\n// This: what Tamsin needs, and nothing else.\nconst shop = new Shop({\n  failover: "standby",        // up on Sunday mornings\n  cards: "payment provider",  // card safety handled for her\n  modules: "small, tested",   // easy for Joss to change\n});',
+    codeNote: 'The second shop is worse at many things. It\'s the better choice for a florist.',
+  },
 };
