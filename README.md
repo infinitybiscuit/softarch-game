@@ -24,6 +24,10 @@ Play it: https://infinitybiscuit.github.io/softarch-game/
   - **Coupling:** use the patch panel to cut accidental cables and socket the real ones until the change cost is low enough to open the exit.
   - **Connascence:** fix two lifts that share one magic number.
 
+## Mood
+
+The estate has a quiet, slightly uncanny office feel: humming fluorescent tubes that now and then flicker, a founder's motto on the wall, a lift chime between worlds, a "Refined" percentage that tracks keystones earned, a staff door in the Back Rooms that leads somewhere nobody drew, and a short synth arpeggio when a keystone appears. All of it is original and made in code; the sounds use the Web Audio API and can be switched off on the title screen.
+
 ## Controls
 
 | Action | Keyboard and mouse | Touch |

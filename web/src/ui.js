@@ -1,6 +1,11 @@
 // Everything drawn in HTML on top of the 3D view: HUD, prompts, toasts,
 // dialogue, lesson cards and floating labels.
 import * as THREE from 'three';
+import { LESSONS } from './lessons.js';
+
+// How much of the estate is refined: keystones earned out of every keystone in the game so far.
+const TOTAL = Object.keys(LESSONS).length;
+export const refined = (state) => Math.round(state.keystones.size / TOTAL * 100);
 
 const $ = (id) => document.getElementById(id);
 let busy = false;
@@ -12,6 +17,7 @@ function setBusy(b) { busy = b; document.body.classList.toggle('busy', b); }
 export function hud(state, world) {
   $('hud-keys').textContent = state.keystones.size;
   $('hud-debt').textContent = state.techDebt;
+  $('hud-refined').textContent = `${refined(state)}%`;
   const m = world?.metrics?.();
   $('hud-cost-row').classList.toggle('hidden', !m);
   $('hud-blast-row').classList.toggle('hidden', !m);

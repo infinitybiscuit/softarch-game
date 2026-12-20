@@ -7,17 +7,18 @@
   <meta name="claude:search" content="A 3D exploration game that teaches software architecture to infrastructure people, following Fundamentals of Software Architecture. Run and jump around an old data centre hub and the Cable Caverns, where platforms wired together sway when you land on them. Splice and socket cables at a patch panel, sort crates into cohesive rooms and fix lockstep lifts to earn keystones. Low-poly, glowing cables, dark cave and server-hall atmosphere.">
   <meta name="theme-color" content="#0b1016">
   <link rel="icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=16">
   <script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/", "three/webgpu": "./vendor/three.webgpu.js", "three/tsl": "./vendor/three.tsl.js" } }</script>
 </head>
 <body class="on-title">
   <div id="view"></div>
   <div id="labels"></div>
-  <div id="fade"></div>
+  <div id="fade"><span id="fade-text"></span></div>
 
   <!-- Heads-up display: keystones and the RPG stats -->
   <div id="hud" class="hidden">
     <div class="hud-row"><span class="ks">◆</span> <b id="hud-keys">0</b> keystones</div>
+    <div class="hud-row">Refined <b id="hud-refined">0%</b></div>
     <div class="hud-row">Tech debt <b id="hud-debt">0</b></div>
     <div class="hud-row" id="hud-cost-row">Change cost <b id="hud-cost">–</b></div>
     <div class="hud-row" id="hud-blast-row">Blast radius <b id="hud-blast">–</b></div>
@@ -49,9 +50,10 @@
     <div class="title-inner">
       <p class="eyebrow">Act 1 preview · Prologue to Chapter 5</p>
       <h1>Keystone</h1>
-      <p class="tag">You've inherited an old data centre and the creaking software it runs. Learn to think like a software architect, one keystone at a time.</p>
+      <p class="tag">You've inherited an old data centre and the creaking software it runs. The work is important. Learn to think like a software architect, one keystone at a time.</p>
       <button id="btn-play" class="btn">Play</button>
       <button id="btn-reset" class="btn small">Start over</button>
+      <button id="btn-sound" class="btn small">Sound on</button>
       <div class="controls touch-only">
         <div><b>Joystick</b> move</div><div><b>Drag</b> look around</div>
         <div><b>Jump</b> jump</div><div><b>Use</b> appears near things</div>
@@ -78,7 +80,7 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=17"></script>
+  <script type="module" src="src/main.js?v=18"></script>
   <script>
     // If the game code fails to load, say so on the title screen instead of doing nothing.
     function bootFail(msg) {
