@@ -19,7 +19,7 @@ export function build(ctx) {
   const add = (o) => { const s = box(group, o); solids.push(s); return s; };
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-  // ── Atmosphere: a cool blue server hall under old, humming fluorescent tubes ──
+  // ── Atmosphere: a cool blue server hall under old, flickering fluorescent tubes ──
   atmosphere(ctx, group, {
     sky: [0x1a2a40, 0x142030, 0x0a0f16],
     fog: [35, 110],
@@ -45,7 +45,7 @@ export function build(ctx) {
     group.add(pool);
   }
 
-  // Tubes along the tops of the walls. They buzz, and now and then one catches.
+  // Tubes along the tops of the walls. Now and then one catches, and the music wobbles.
   const tubeSpots = [];
   for (let z = -24; z <= 8; z += 8) tubeSpots.push([-19.88, 3.7, z, Math.PI / 2]);
   for (let x = -14; x <= 14; x += 7) tubeSpots.push([x, 3.7, 11.88, 0]);
@@ -325,7 +325,6 @@ export function build(ctx) {
     title: 'The Old Data Centre',
     subtitle: 'Prologue · Chapter 1',
     greet,
-    hum: 1,
     spawns: {
       start: { pos: V(0, 0, 4), facing: 0 },
       caverns: { pos: V(0, 0, -26), facing: Math.PI },

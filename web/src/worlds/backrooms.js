@@ -156,7 +156,7 @@ export function build(ctx) {
     group.add(halos(hp, hc, 1.6));
   }
 
-  // Someone has screwed old office tubes to the walls since. They hum.
+  // Someone has screwed old office tubes to the walls since. Now and then one flickers.
   const tubeSpots = [];
   for (const z of [-11, -3, 4.5]) tubeSpots.push([-17.88, 2.85, z, Math.PI / 2], [17.88, 2.85, z + 1.5, Math.PI / 2]);
   for (const x of [-12, 9]) tubeSpots.push([x, 2.85, -15.88, 0]);
@@ -844,7 +844,6 @@ export function build(ctx) {
 
   return {
     group, solids, interactables, update, setLens,
-    hum: 0.6,
     title: 'The Back Rooms',
     subtitle: 'Chapter 5 · Identifying Architectural Characteristics',
     spawns: { start: { pos: V(0, 0, 4), facing: 0 } },
