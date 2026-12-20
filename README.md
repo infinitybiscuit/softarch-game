@@ -15,6 +15,10 @@ Play it: https://infinitybiscuit.github.io/softarch-game/
 - **The -ilities Bazaar, Chapter 4: Architecture Characteristics Defined.** A night market where four stalls each trade one family of qualities a whole system can have. There are two keystones:
   - **Architecture characteristics:** help Rafi the porter unload the town's wish lists. Qualities go to the stall for their family (operational, structural, cloud or cross-cutting). Plain features go on the developers' feature list instead.
   - **The least-worst architecture:** Tamsin the florist wants the best of everything. Build it all into her system and watch it fall under its own weight, then build only the three things her shop can't do without.
+- **The Back Rooms, Chapter 5: Identifying Architectural Characteristics.** Through a door at the north end of the Bazaar, two halls where nobody says what they need in architect's words. There are three keystones:
+  - **Translating domain concerns:** the merchants' guild has pinned its worries (a merger, a rival, a tight budget) to posts. Tie a string from each worry to the characteristics it really means, and watch "agility" split into the three things it's made of.
+  - **The top three:** the council wants the list ranked one to five, and the meeting never ends. Ask for the top three instead, in no order, that every member can live with.
+  - **Explicit and implicit characteristics:** run festival ticket sale day with the two counters Wren asked for and watch the queue spill out of the door. Then try twelve counters all day, and counters that open and close with the queue. Her requirements never said "elastic", but they asked for it.
 - **Cable Caverns, Chapter 3: Modularity.** Platforms are modules and cables are dependencies. Land on one and everything wired to it sways. There are three keystones:
   - **Cohesion:** sort the "Utils" pile into rooms.
   - **Coupling:** use the patch panel to cut accidental cables and socket the real ones until the change cost is low enough to open the exit.

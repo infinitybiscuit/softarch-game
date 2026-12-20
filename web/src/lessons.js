@@ -85,4 +85,29 @@ export const LESSONS = {
     code: '// Not this: every option on, "to be safe".\nconst shop = new Shop({\n  regions: 3, autoscale: true, cache: "everywhere",\n  plugins: true, failover: "active-active",\n});\n\n// This: what Tamsin needs, and nothing else.\nconst shop = new Shop({\n  failover: "standby",        // up on Sunday mornings\n  cards: "payment provider",  // card safety handled for her\n  modules: "small, tested",   // easy for Joss to change\n});',
     codeNote: 'The second shop is worse at many things. It\'s the better choice for a florist.',
   },
+
+  translate: {
+    name: 'Translating Domain Concerns',
+    chapter: 'Chapter 5 · Identifying Architectural Characteristics',
+    body: 'The people who run a business almost never say "scalability". They say "we\'re joining up with two other towns" or "we have to move faster than the competition". Those are domain concerns, and an architect\'s first job is to translate them into the characteristics that would deliver them. Watch for words that hide several characteristics at once. Agility isn\'t one thing a team can build or test. It\'s a composite of modularity, testability and deployability, and each of those can be designed, measured and improved. Break a composite down until every part is something the team can act on.',
+    twin: 'Nobody in the boardroom says RPO or RTO. They say "we can\'t lose a day\'s orders" and "we can\'t be down for more than an hour". You hear those words and size the backups and the failover from them.',
+    code: '# "Match a new idea within the week" is agility.\n# Nobody can test for agility, but they can test its parts:\nmodularity:    one folder per area, one owner each\ntestability:   every change tested in under 10 minutes\ndeployability: release with one button, any weekday',
+    codeNote: 'Each line is something a team can build, measure and get better at. "Be agile" isn\'t.',
+  },
+  implicit: {
+    name: 'Explicit and Implicit Characteristics',
+    chapter: 'Chapter 5 · Identifying Architectural Characteristics',
+    body: 'Some characteristics are written in the requirements. More are hiding in them. "Most tickets go in the first hour" never mentions elasticity, but that\'s what it asks for: not a bigger system all year, but one that grows for the burst and shrinks back afterwards. Scalability is coping with more users; elasticity is coping with a sudden rush of them. Other characteristics aren\'t written anywhere, because everyone takes them for granted: that card details stay safe, that the site is up when sales open, that a new volunteer can run it. Read requirements twice: once for what they say, and once for what they assume.',
+    twin: 'You size a payroll cluster for the last day of the month, not the average day. And no change request ever says "and keep the backups working", but you plan for it anyway.',
+    code: '// Scalability: a big fixed fleet, sized for the peak.\ncounters: 12        // paid for all day, busy for one hour\n\n// Elasticity: grow with the queue, shrink after it.\ncounters: {\n  min: 1, max: 12,\n  open:  "when more than 2 people wait per counter",\n  close: "when a counter has been idle for a while",\n}',
+    codeNote: 'Both handle nine o\'clock on the first of May. Only one is sized for the rest of the year too.',
+  },
+  topthree: {
+    name: 'The Top Three',
+    chapter: 'Chapter 5 · Identifying Architectural Characteristics',
+    body: 'Once you start listing characteristics the list keeps growing, and every one you support makes the design more complex. Asking people to rank the whole list rarely works: everyone has a favourite, and the meeting never ends. Ask a better question instead: which three matter most? Leave them in no order. Three is small enough to agree on, it keeps the design focused, and it makes the trade-offs plain when two of them pull against each other. The rest aren\'t thrown away. They\'re written down as considered, and the design shouldn\'t rule them out, but they don\'t get to shape it.',
+    twin: 'A disaster recovery plan that puts every system in tier 1 protects nothing well. You agree the few services that must come back first, and the rest wait their turn.',
+    code: '// Agreed with the guild council. Top three, in no order:\nconst drivers = ["interoperability", "agility", "feasibility"];\n\n// Considered: written down, not driving the design.\nconst considered = ["scalability", "simplicity"];',
+    codeNote: 'A short list everyone signed up to beats a long ranked one that nobody agrees with.',
+  },
 };

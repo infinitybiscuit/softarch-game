@@ -9,6 +9,7 @@
 //   leastworst       Tamsin wants "the best of everything". Build every
 //                    quality into her system on the plinth and watch it fall
 //                    under its own weight. Then build only the few she needs.
+// Once both are earned, the door at the north end opens on the Back Rooms (Chapter 5).
 import * as THREE from 'three';
 import { box, boxGeo, mat, glow } from '../build.js';
 import { actor } from '../characters.js';
@@ -473,6 +474,20 @@ export function build(ctx) {
     ctx.spawnKeystone('leastworst', V(PX, 1.3, PZ + 3.2));
   }
 
+  // ── The door to the back rooms (Chapter 5), at the north end ──
+  const backOpen = () => state.keystones.has('characteristics') && state.keystones.has('leastworst');
+  place('DoorFrame', 10, 2.3, -16.6, 0);
+  const backDoor = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 4), new THREE.MeshBasicMaterial({ color: 0xffc98a, transparent: true, opacity: 0.5 }));
+  backDoor.position.set(10, 2, -16.15);
+  const backDark = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 4), mat(0x1a0f0a));   // the passage beyond, so the houses don't show through
+  backDark.position.set(10, 2, -16.25);
+  group.add(backDark, backDoor);
+  ui.label('The Back Rooms<br><small>Ch 5 · Identifying Characteristics</small>', 'sign', V(10, 5.4, -16)).maxDist = 40;
+  interactables.push({ pos: V(10, 0, -14.9), radius: 2.2, actions: { KeyE: {
+    label: 'Enter the Back Rooms', btn: 'Enter',
+    fn: () => (backOpen() ? ctx.goto('backrooms') : ui.toast(`Locked. Earn both of the Bazaar's keystones first (${['characteristics', 'leastworst'].filter((k) => state.keystones.has(k)).length} of 2).`, 'bad')),
+  } } });
+
   // ── The way home ──
   const portal = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.16, 8, 24), glow(0xffc98a, 1.2));
   portal.position.set(9, 1.8, 12.4); group.add(portal);
@@ -543,6 +558,7 @@ export function build(ctx) {
       a.update(dt);
     }
     portal.rotation.z = t;
+    backDoor.material.opacity = backOpen() ? 0.5 + Math.sin(t * 3) * 0.15 : 0.12;
   }
 
   // Put back any keystones earned but not yet collected (e.g. after a reload).
@@ -563,6 +579,9 @@ export function build(ctx) {
     group, solids, interactables, update, setLens,
     title: 'The -ilities Bazaar',
     subtitle: 'Chapter 4 · Architecture Characteristics Defined',
-    spawns: { start: { pos: V(0, 0, 12), facing: 0 } },
+    spawns: { start: { pos: V(0, 0, 12), facing: 0 }, backrooms: { pos: V(10, 0, -13.4), facing: Math.PI } },
+    onKeystone() {
+      if (backOpen()) ui.toast('A door has opened at the north end of the square: the Back Rooms.', 'good', 5000);
+    },
   };
 }
