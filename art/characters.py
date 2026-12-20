@@ -323,6 +323,8 @@ CHARACTERS = {
     'merchant': dict(name='Merchant', skin=0x8d5a3b, top=0x2f8f83, apron=0xe9dcc0, hair=0x2a1d17, trousers=0x4a3b2e, wave=True),
     'florist': dict(name='Florist', skin=0xf0c4a0, top=0xd0527a, apron=0x6fae5a, hair=0xc4642c, trousers=0x3e3550, wave=True),
     'porter': dict(name='Porter', skin=0x6b4630, top=0x4c6b3a, hat=0x9a6b3c, trousers=0x3a3328, wave=True),
+    'clerk': dict(name='Clerk', skin=0xc68f6a, top=0x2b3a5c, collar=0xe9e2d0, hair=0x9a9a9a, glasses=True, trousers=0x2a2d36, wave=True),
+    'organiser': dict(name='Organiser', skin=0xe8b48e, top=0xe8b923, hat=0x2e7d5b, trousers=0x34405a, wave=True),
     'gilly': dict(name='Gilly', skin=0xd9a77c, top=0x6b4fa0, collar=0xe9e2d0, hair=0xd8d8d8, beard=0xe2e2e2, glasses=True, trousers=0x3b3f48, wave=True),
 }
 

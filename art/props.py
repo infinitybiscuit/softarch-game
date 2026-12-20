@@ -787,12 +787,94 @@ def cart():
     return p.build(rough=0.85, metal=0.05)
 
 
+# ── The Bazaar's back rooms (Chapter 5) ──
+PAPER = 0xf3ecd8
+
+
+def post():
+    """A tying post in the guild hall: 0.36 x 0.36 x 1.2, centred. Strings tie to the brass ring on top."""
+    p = Prop('Post')
+    p.box((0.42, 0.42, 0.12), (0, 0, -0.54), STONE_D, 0.03)                     # foot
+    p.box((0.26, 0.26, 1.0), (0, 0, -0.02), WOOD, 0.03)
+    for z in (-0.3, 0.2):
+        p.box((0.28, 0.28, 0.04), (0, 0, z), WOOD_D, 0.0)                         # bands
+    p.box((0.2, 0.02, 0.26), (0, -0.14, 0.05), PAPER, 0.0)                         # plaque on the front
+    p.box((0.22, 0.015, 0.03), (0, -0.145, 0.19), BRASS_D, 0.0)
+    p.cyl(0.17, 0.06, (0, 0, 0.5), BRASS_D, segs=12)                               # cap
+    p.cyl(0.11, 0.08, (0, 0, 0.56), BRASS, segs=12)                                # the ring strings tie to
+    return p.build(rough=0.7, metal=0.25)
+
+
+def booth():
+    """One ticket window: 1.15 wide, 1.0 deep, 2.6 tall, centred. Customers stand at the front (-y).
+    Counter up to 1.0 m, an open window above it (the game drops a shutter into it), a roof and a sign.
+    """
+    p = Prop('Booth')
+    W, D, H = 1.15, 1.0, 2.6
+    z0 = -H / 2
+    p.box((W, D, 1.0), (0, 0, z0 + 0.5), WOOD, 0.02)                               # counter
+    p.box((W + 0.04, D + 0.1, 0.08), (0, -0.05, z0 + 1.02), WOOD_D, 0.01)
+    for i in range(3):
+        p.box((W - 0.2, 0.02, 0.22), (0, -D / 2 - 0.01, z0 + 0.22 + i * 0.28), WOOD_D, 0.0)   # panels
+    for sx in (-1, 1):
+        p.box((0.1, D, 1.3), (sx * (W / 2 - 0.05), 0, z0 + 1.7), WOOD_D, 0.01)    # window sides
+    p.box((W, 0.08, 1.3), (0, D / 2 - 0.04, z0 + 1.7), 0x4a3a2e, 0.0)              # back wall
+    p.box((W + 0.1, D + 0.2, 0.25), (0, -0.05, z0 + 2.47), WOOD_D, 0.02)           # roof
+    p.box((W - 0.15, 0.05, 0.2), (0, -D / 2 - 0.12, z0 + 2.48), PAPER, 0.0)       # sign
+    p.box((0.5, 0.3, 0.02), (-0.1, 0.05, z0 + 1.07), PAPER, 0.0)                  # ticket roll on the counter
+    p.cyl(0.05, 0.12, (0.32, 0.1, z0 + 1.12), BRASS, segs=8)                       # bell
+    return p.build(rough=0.75, metal=0.05)
+
+
+def lectern():
+    """The festival's requirements lectern: 0.6 x 0.5 x 1.2, centred, with the scroll on a sloped top."""
+    p = Prop('Lectern')
+    p.box((0.5, 0.4, 0.08), (0, 0, -0.56), WOOD_D, 0.02)
+    p.box((0.16, 0.16, 0.9), (0, 0, -0.1), WOOD, 0.02)
+    from mathutils import Matrix
+    tmp = bmesh.new()
+    bmesh.ops.create_cube(tmp, size=1.0)
+    bmesh.ops.scale(tmp, vec=Vector((0.6, 0.5, 0.06)), verts=tmp.verts)
+    bmesh.ops.rotate(tmp, verts=tmp.verts, cent=Vector((0, 0, 0)), matrix=Matrix.Rotation(-0.45, 3, 'X'))
+    bmesh.ops.translate(tmp, vec=Vector((0, 0, 0.45)), verts=tmp.verts)
+    p._merge(tmp, WOOD_D)
+    tmp = bmesh.new()
+    bmesh.ops.create_cube(tmp, size=1.0)
+    bmesh.ops.scale(tmp, vec=Vector((0.46, 0.4, 0.02)), verts=tmp.verts)
+    bmesh.ops.rotate(tmp, verts=tmp.verts, cent=Vector((0, 0, 0)), matrix=Matrix.Rotation(-0.45, 3, 'X'))
+    bmesh.ops.translate(tmp, vec=Vector((0, -0.015, 0.49)), verts=tmp.verts)
+    p._merge(tmp, PAPER)
+    for sx in (-1, 1):
+        p.beam((sx * 0.25, -0.2, 0.37), (sx * 0.25, 0.17, 0.55), 0.06, BRASS_D)   # scroll rollers
+    return p.build(rough=0.8, metal=0.1)
+
+
+def council_table():
+    """The guild's council table: 3.6 wide, 1.6 deep, 0.8 tall, centred, with papers and a candle."""
+    p = Prop('CouncilTable')
+    W, D, H = 3.6, 1.6, 0.8
+    p.box((W, D, 0.1), (0, 0, H / 2 - 0.05), WOOD, 0.03)
+    p.box((W - 0.2, D - 0.2, 0.12), (0, 0, H / 2 - 0.16), WOOD_D, 0.01)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.box((0.12, 0.12, H - 0.1), (sx * (W / 2 - 0.2), sy * (D / 2 - 0.2), -0.05), WOOD_D, 0.02)
+    p.box((W - 0.5, 0.06, 0.06), (0, 0, -H / 2 + 0.15), WOOD_D, 0.0)              # stretcher
+    p.box((1.4, 0.6, 0.005), (0, 0, H / 2 + 0.003), 0x2e6b4a, 0.0)                # green cloth runner
+    for x, y, r in ((-1.2, 0.3, 0.2), (1.1, -0.35, -0.3), (0.6, 0.4, 0.1)):
+        p.box((0.32, 0.42, 0.01), (x, y, H / 2 + 0.01), PAPER, 0.0, rot_z=r)       # papers
+    p.cyl(0.08, 0.03, (-0.4, 0.45, H / 2 + 0.015), BRASS, segs=10)                 # candle stick
+    p.cyl(0.035, 0.2, (-0.4, 0.45, H / 2 + 0.13), 0xf6efe0, segs=8)
+    p.cyl(0.02, 0.04, (-0.4, 0.45, H / 2 + 0.25), WARM, segs=6)
+    return p.build(rough=0.75, metal=0.05)
+
+
 if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True)
     objs = [rack(), door_frame(), platform(), crate(), plank(), deck(), rail(), gate(), partition(),
             tower(), dome_hut(), stair(), telescope(), tablet(), weight(), scale_stand(), scale_beam(), scale_pan(),
             lever(), draft_table(), workbench(), fix_board(), stall(), lantern(), parapet(),
-            *[market_stall(k) for k in KINDS], arch(), plinth(), *[block(k) for k in KINDS], cart()]
+            *[market_stall(k) for k in KINDS], arch(), plinth(), *[block(k) for k in KINDS], cart(),
+            post(), booth(), lectern(), council_table()]
     for i, o in enumerate(objs):
         o.location.x = i * 6   # spread out in the file; the game re-centres each one
     os.makedirs(OUT, exist_ok=True)

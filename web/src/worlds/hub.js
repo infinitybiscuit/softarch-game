@@ -1,7 +1,8 @@
 // THE HUB: the Old Data Centre, plus the Prologue (Chapter 1).
 //   Keystone "law1": cross the trench by one of two bridges and name what it traded away.
 //   Keystone "law2": find out why the strange wall is there before removing it.
-// Doors lead to the worlds: the Observatory (Chapter 2), Cable Caverns (Chapter 3) and the -ilities Bazaar (Chapter 4).
+// Doors lead to the worlds: the Observatory (Chapter 2), Cable Caverns (Chapter 3) and the -ilities Bazaar
+// (Chapter 4, with the Back Rooms for Chapter 5 behind it).
 import * as THREE from 'three';
 import { box, boxGeo, mat, glow, moveTo } from '../build.js';
 import { actor } from '../characters.js';
@@ -121,7 +122,7 @@ export function build(ctx) {
   let talking = 0;
   const chatting = (fn) => async (...args) => { talking++; try { return await fn(...args); } finally { talking--; } };
   const gillyLbl = ui.label('Gilly', 'sign', V(-2.5, 2.4, 0));
-  const OBS = ['breadth', 'archdesign', 'tradeoffs', 'drivers'], CAV = ['cohesion', 'coupling', 'connascence'], BAZ = ['characteristics', 'leastworst'];
+  const OBS = ['breadth', 'archdesign', 'tradeoffs', 'drivers'], CAV = ['cohesion', 'coupling', 'connascence'], BAZ = ['characteristics', 'leastworst'], BACK = ['translate', 'implicit', 'topthree'];
   const talkGilly = chatting(async () => {
     const has = (ids) => ids.filter((k) => state.keystones.has(k)).length;
     if (!state.flags.metGilly) return greet();
@@ -148,10 +149,15 @@ export function build(ctx) {
         has(BAZ) ? 'One keystone from the Bazaar so far. Tamsin the florist is still waiting for her shop.' : 'Chapter 3 done. The right-hand door is open now: the -ilities Bazaar, Chapter 4.',
         'You know the two halves of a service contract: what the service does, and the SLA that says how well. Software has the same two halves, and the second half is where architects earn their keep.',
       ]);
+    } else if (has(BACK) < BACK.length) {
+      await ui.dialog('Gilly', [
+        has(BACK) ? `${has(BACK)} of ${BACK.length} keystones from the Back Rooms so far.` : 'Chapter 4 done. Now go back through the Bazaar door: the Back Rooms are open, at the north end of the square. Chapter 5.',
+        'In there, nobody says what they need in architect\'s words. A guild talks about rivals and money, and a festival organiser talks about queues. You find the characteristics hiding in what they say.',
+      ]);
     } else {
       await ui.dialog('Gilly', [
-        'Eleven keystones. That\'s the Prologue and Chapters 2, 3 and 4 done.',
-        'The Bazaar\'s back rooms open in the next stage, for Chapter 5: working out which qualities a system needs when nobody says them out loud.',
+        'Fourteen keystones. That\'s the Prologue and Chapters 2 to 5 done.',
+        'Next in the book is Chapter 6: once you know which characteristics matter, how do you measure them, and keep the system honest as it changes? That opens in the next stage.',
       ]);
     }
   });
@@ -234,7 +240,7 @@ export function build(ctx) {
   const doors = [
     { x: -9, name: 'The Observatory', ch: 'Ch 2 · Architectural Thinking', open: true, world: 'observatory' },
     { x: 0, name: 'Cable Caverns', ch: 'Ch 3 · Modularity', open: true, world: 'caverns' },
-    { x: 9, name: 'The -ilities Bazaar', ch: 'Ch 4 · Characteristics Defined', open: true, world: 'bazaar' },
+    { x: 9, name: 'The -ilities Bazaar', ch: 'Ch 4–5 · Characteristics', open: true, world: 'bazaar' },
   ];
   const openPortals = [];
   for (const d of doors) {

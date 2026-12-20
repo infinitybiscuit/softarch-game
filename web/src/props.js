@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const VERSION = 6;   // bump when art/props.py changes
+const VERSION = 7;   // bump when art/props.py changes
 const parts = new GLTFLoader().loadAsync(`assets/models/props.glb?v=${VERSION}`).then((gltf) => {
   const out = {};
   gltf.scene.traverse((o) => {
