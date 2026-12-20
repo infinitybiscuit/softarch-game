@@ -176,6 +176,27 @@ export function build(ctx) {
     ui.label('Back to the Back Rooms', 'sign', V(0, 2.5, 25.9)).maxDist = 12;
     interactables.push({ pos: V(0, 0, 25.2), radius: 1.6, actions: { KeyE: { label: 'Go back through the staff door', btn: 'Go', fn: () => ctx.goto('backrooms', 'measures') } } });
   }
+  // A door in the west wall, to the Departments (Chapter 7). It opens once the floor is done.
+  {
+    const MEAS = ['measure', 'complexity', 'fitness'];
+    const open = () => MEAS.every((k) => state.keystones.has(k));
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.1, 1.0), mat(0xb9a86a, { roughness: 0.9 }));
+    door.position.set(-19.95, 1.05, 11);
+    group.add(door);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), mat(0x8a8f96, { metalness: 0.8, roughness: 0.3 }));
+    knob.position.set(-19.88, 1.0, 10.65);
+    group.add(knob);
+    ui.label('The Departments', 'sign', V(-19.7, 2.45, 11)).maxDist = 14;
+    lensLabels.push(ui.label(open() ? 'Leads to: the Departments<br><small>Chapter 7</small>' : 'Leads to: <span class="bad">under reorganisation</span>', 'lens', V(-19.6, 1.6, 11)));
+    interactables.push({ pos: V(-19, 0, 11), radius: 1.8, actions: { KeyE: { label: 'Open the door to the Departments', btn: 'Open', fn: () => {
+      flutter();
+      if (open()) return ctx.goto('departments');
+      return ui.dialog('The Departments', [
+        'A sign on the door says "Under reorganisation. Please bear with us." Behind it you can hear a printer jamming, a phone ringing out, and something heavy falling over.',
+        `Perhaps once the Measures Floor is in order (${MEAS.filter((k) => state.keystones.has(k)).length} of 3 keystones here).`,
+      ]);
+    } } } });
+  }
   // A lift home, beside the corridor's mouth.
   {
     const LX = 6.5;
@@ -836,7 +857,7 @@ export function build(ctx) {
     group, solids, interactables, update, setLens,
     title: 'The Measures Floor',
     subtitle: 'Chapter 6 · Measuring and Governing Architecture Characteristics',
-    spawns: { start: { pos: V(0, 0, 21.5), facing: 0 } },
+    spawns: { start: { pos: V(0, 0, 21.5), facing: 0 }, departments: { pos: V(-18.3, 0, 11), facing: -Math.PI / 2 } },
     onKeystone(id) {
       if (id === 'measure' && f.cx < 3) ui.toast('Ines, in the middle of the floor, could use a hand.', '', 4000);
       if (id === 'complexity' && f.fit < 3) ui.toast('Pim is waiting for you on the night shift.', '', 4000);

@@ -342,6 +342,13 @@ CHARACTERS = {
     'supervisor': dict(name='Supervisor', skin=0xe8c1a0, top=0x9aa3a8, tie=0x2e5a46, neat=0xb8a37a, trousers=0x3a3f46, wave=True),
     'developer': dict(name='Developer', skin=0xa86f4e, top=0x5a7a6a, collar=0xe9e2d0, hair=0x2a1a12, glasses=True, trousers=0x2e3440, wave=True),
     'reviewer': dict(name='Reviewer', skin=0xf1cfb2, top=0xc9b48a, hair=0x7a4a2a, trousers=0x4a4238, wave=True),
+    # The Departments (Chapter 7).
+    'facilities': dict(name='Facilities', skin=0xd8a47c, top=0xe07b22, collar=0xf0e8d0, hair=0x6a4a2a, trousers=0x3a3f46, wave=True),
+    'mover': dict(name='Mover', skin=0x9a6a48, top=0x3a5f8a, hat=0x2a2c30, trousers=0x2e4a6a, wave=True),
+    'seller': dict(name='Seller', skin=0xf0c8a8, top=0x2a9d8f, hair=0x1a1a1a, trousers=0x34343c, wave=True),
+    'cashier': dict(name='Cashier', skin=0xc89070, top=0x30363e, tie=0xb8902a, neat=0x8a8a8a, glasses=True, trousers=0x26282e, wave=True),
+    'storeman': dict(name='Storeman', skin=0x7a4e34, top=0x8a6d2e, hat=0xf0c419, trousers=0x3a3328, wave=True),
+    'analyst': dict(name='Analyst', skin=0xe6b896, top=0x5e7fa8, collar=0xe9e2d0, hair=0xb05a2a, glasses=True, trousers=0x3e3a48, wave=True),
     'gilly': dict(name='Gilly', skin=0xd9a77c, top=0x6b4fa0, collar=0xe9e2d0, hair=0xd8d8d8, beard=0xe2e2e2, glasses=True, trousers=0x3b3f48, wave=True),
 }
 

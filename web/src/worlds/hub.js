@@ -2,7 +2,7 @@
 //   Keystone "law1": cross the trench by one of two bridges and name what it traded away.
 //   Keystone "law2": find out why the strange wall is there before removing it.
 // Doors lead to the worlds: the Observatory (Chapter 2), Cable Caverns (Chapter 3) and the -ilities Bazaar
-// (Chapter 4, with the Back Rooms for Chapter 5 behind it, and the Measures Floor for Chapter 6 behind their staff door).
+// (Chapter 4, with the Back Rooms for Chapter 5 behind it, and the Measures Floor for Chapter 6 behind their staff door, with the Departments for Chapter 7 off it).
 import * as THREE from 'three';
 import { box, boxGeo, mat, glow, moveTo } from '../build.js';
 import { actor } from '../characters.js';
@@ -131,7 +131,7 @@ export function build(ctx) {
   let talking = 0;
   const chatting = (fn) => async (...args) => { talking++; try { return await fn(...args); } finally { talking--; } };
   const gillyLbl = ui.label('Gilly', 'sign', V(-2.5, 2.4, 0));
-  const OBS = ['breadth', 'archdesign', 'tradeoffs', 'drivers'], CAV = ['cohesion', 'coupling', 'connascence'], BAZ = ['characteristics', 'leastworst'], BACK = ['translate', 'implicit', 'topthree'], MEAS = ['measure', 'complexity', 'fitness'];
+  const OBS = ['breadth', 'archdesign', 'tradeoffs', 'drivers'], CAV = ['cohesion', 'coupling', 'connascence'], BAZ = ['characteristics', 'leastworst'], BACK = ['translate', 'implicit', 'topthree'], MEAS = ['measure', 'complexity', 'fitness'], DEPT = ['quantum', 'scope', 'dynamic'];
   const talkGilly = chatting(async () => {
     const has = (ids) => ids.filter((k) => state.keystones.has(k)).length;
     if (!state.flags.metGilly) return greet();
@@ -168,10 +168,15 @@ export function build(ctx) {
         has(MEAS) ? `${has(MEAS)} of ${MEAS.length} keystones from the Measures Floor so far.` : 'Chapter 5 done. Remember the staff door in the Back Rooms, the one that led somewhere nobody drew? It\'s open for you now. Chapter 6.',
         'Behind it is a quiet office where everything is counted. Once you know which characteristics matter, you need to say what each one means in numbers, and keep checking them as the system changes.',
       ]);
+    } else if (has(DEPT) < DEPT.length) {
+      await ui.dialog('Gilly', [
+        has(DEPT) ? `${has(DEPT)} of ${DEPT.length} keystones from the Departments so far.` : 'Chapter 6 done. There\'s a door in the west wall of the Measures Floor, marked "under reorganisation". It\'s open for you now. Chapter 7.',
+        'Behind it, four departments share one office and, it turns out, one filing cabinet. The question there is whether one set of characteristics really fits the whole system, or whether each part needs its own.',
+      ]);
     } else {
       await ui.dialog('Gilly', [
-        'Seventeen keystones. That\'s the Prologue and Chapters 2 to 6 done.',
-        'Next in the book is Chapter 7: the scope of those characteristics. Does one set of them really fit the whole system, or do different parts need different ones? That opens in the next stage.',
+        'Twenty keystones. That\'s the Prologue and Chapters 2 to 7 done, the whole of the book\'s foundations bar one.',
+        'Next is Chapter 8: component-based thinking. How you find the pieces inside a quantum in the first place. That opens in the next stage.',
       ]);
     }
   });
