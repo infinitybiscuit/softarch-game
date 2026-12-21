@@ -12,6 +12,10 @@
 //   dynamic   The fire drill switches the Warehouse off, and anyone on the phone
 //             to it freezes too. Swap the calls that don't need an answer for
 //             notes in an in-tray, and keep the one that does.
+// Once all three are earned the floor is tidied up, and the tidy-up shows the
+// structure, not sameness: each department gets its own signs, lights, carpet
+// and (correct) clock, and the only cables left run in neat trays where one
+// department talks to another.
 import * as THREE from 'three';
 import { box, boxGeo, mat, glow } from '../build.js';
 import { actor } from '../characters.js';
@@ -140,6 +144,7 @@ export function build(ctx) {
   f.dLinks ||= { sw: 'phone', wr: 'phone', sp: 'phone' };
   f.dDrill ||= 0;        // 0 not run, 1 run and something froze, 2 passed
   const has = (k) => state.keystones.has(k);
+  const tidy = ['quantum', 'scope', 'dynamic'].every(has);
   const place = (name, x, y, z, rotY = 0, extra = null) => prop(name).then((p) => {
     if (!p) return null;
     const m = new THREE.Mesh(p.geometry, p.material);
@@ -153,12 +158,24 @@ export function build(ctx) {
   // A cheap, repeatable shuffle, so the mess is the same mess every visit.
   let seed = 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-  const jitter = (a) => (rnd() - 0.5) * 2 * a;
+  const jitter = (a) => { const r = (rnd() - 0.5) * 2 * a; return tidy ? 0 : r; };   // once tidy, everything lines up
   let talking = 0;
   const chatting = (fn) => async (...a) => { talking++; try { return await fn(...a); } finally { talking--; } };
 
   // ── Atmosphere: tired yellow tubes, and the power isn't quite right ──
-  const lights = atmosphere(ctx, group, {
+  const lights = atmosphere(ctx, group, tidy ? {
+    sky: [0x161c22, 0x34404a, 0x101418],
+    fog: [40, 120],
+    hemi: [0xf4f8ff, 0x44484c, 1.2],
+    sun: { color: 0xffffff, intensity: 1.55, pos: [6, 28, 8], shadow: 28 },
+    rim: { color: 0xc8e0ff, intensity: 0.6, pos: [-18, 10, -24] },
+    lamps: [
+      { color: 0xf4f8ff, pos: [-10, 6, -8], w: 14, h: 3 },
+      { color: 0xf4f8ff, pos: [10, 6, -8], w: 14, h: 3 },
+      { color: 0xffffff, pos: [0, 4, 20], w: 4, h: 3 },
+    ],
+    envIntensity: 0.5,
+  } : {
     sky: [0x14120c, 0x2e2a1e, 0x0e0d09],
     fog: [30, 100],
     hemi: [0xf0eac0, 0x3a3224, 1.0],
@@ -172,11 +189,11 @@ export function build(ctx) {
     envIntensity: 0.4,
   });
   const base = { hemi: lights.hemi.intensity, sun: lights.sun.intensity };
-  const drift = dust(group, { count: 110, box: [42, 4, 34], centre: [0, 2, -6], color: 0xfff0d0, size: 0.07 });
+  const drift = dust(group, { count: tidy ? 30 : 110, box: [42, 4, 34], centre: [0, 2, -6], color: 0xfff0d0, size: 0.07 });
 
   // ── The room: grubby walls, worn carpet ──
-  const WALL = 0xcdc6ae, PAPERY = 0xbfae6a;
-  const ground = add({ x: 0, z: -6, top: 0, w: 44, h: 1, d: 36, color: 0x5a5648 });   // x -22..22, z -24..12
+  const WALL = tidy ? 0xe4e3dc : 0xcdc6ae, PAPERY = tidy ? 0xd6d2c4 : 0xbfae6a;
+  const ground = add({ x: 0, z: -6, top: 0, w: 44, h: 1, d: 36, color: tidy ? 0x4a4e52 : 0x5a5648 });   // x -22..22, z -24..12
   add({ x: 0, z: -24.2, top: 3.4, w: 44.8, h: 3.4, d: 0.4, color: WALL });
   add({ x: -22.2, z: -6, top: 3.4, w: 0.4, h: 3.4, d: 36.8, color: WALL });
   add({ x: 22.2, z: -6, top: 3.4, w: 0.4, h: 3.4, d: 36.8, color: WALL });
@@ -194,7 +211,7 @@ export function build(ctx) {
     for (const [x0, z0, x1, z1] of runs) {
       const len = Math.hypot(x1 - x0, z1 - z0), n = Math.round(len / 2);
       for (let i = 0; i < n; i++) {
-        if (rnd() < 0.12) continue;   // a missing length
+        if (rnd() < 0.12 && !tidy) continue;   // a missing length
         const u = (i + 0.5) / n;
         spots.push([x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, (x0 === x1 ? Math.PI / 2 : 0) + jitter(0.06), len / n]);
       }
@@ -210,11 +227,27 @@ export function build(ctx) {
   for (const x of [-19, -13, -7, 7, 13, 19]) tubeSpots.push([x, 3.0, 11.88, 0]);
   for (const z of [-20, -14, -8, -2, 4, 10]) tubeSpots.push([-21.88, 3.0, z, Math.PI / 2], [21.88, 3.0, z + 1, Math.PI / 2]);
   for (const z of [14, 18, 22]) tubeSpots.push([-1.58, 2.6, z, Math.PI / 2], [1.58, 2.6, z + 1.5, Math.PI / 2]);
-  const flicker = tubes(group, tubeSpots, { onFlicker: () => { flutter(); dip = Math.max(dip, 0.25); }, length: 1.5, gap: [1.2, 3], dead: [2, 9, 15, 22, 30] });
+  let flicker;
+  if (tidy) {
+    // Every tube works, and each department's are tinted its own colour.
+    const groups = { none: [] };
+    for (const id of IDS) groups[id] = [];
+    for (const sp of tubeSpots) {
+      const [x, , z] = sp;
+      const id = Math.abs(x) < 2 ? 'none' : IDS.find((k) => Math.sign(x) === WINGS[k].s && (WINGS[k].north ? z < -6 : z >= -6));
+      groups[id || 'none'].push(sp);
+    }
+    const fl = Object.entries(groups).map(([id, spots]) => {
+      const c = new THREE.Color(0xffffff);
+      if (id !== 'none') c.lerp(new THREE.Color(WINGS[id].color), 0.35);
+      return tubes(group, spots, { color: c.getHex(), length: 1.5, gap: [1e9, 0] });
+    });
+    flicker = (t) => { for (const fn of fl) fn(t); };
+  } else flicker = tubes(group, tubeSpots, { onFlicker: () => { flutter(); dip = Math.max(dip, 0.25); }, length: 1.5, gap: [1.2, 3], dead: [2, 9, 15, 22, 30] });
   let dip = 0;                                         // a brief sag in the lights as a tube catches
   let brownout = { next: 10 + rnd() * 8, until: 0 };   // and now and then the whole floor sags
   // Three tubes have come away at one end and hang from their chains, buzzing.
-  const danglers = [[-14, -23.7, 0.8, 0], [21.7, -1, -0.9, Math.PI / 2], [-21.7, 7, 0.7, Math.PI / 2]].map(([x, z, tilt, r], i) => {
+  const danglers = (tidy ? [] : [[-14, -23.7, 0.8, 0], [21.7, -1, -0.9, Math.PI / 2], [-21.7, 7, 0.7, Math.PI / 2]]).map(([x, z, tilt, r], i) => {
     const g = new THREE.Group();
     g.position.set(x, 3.3, z);
     g.rotation.y = r;
@@ -267,7 +300,7 @@ export function build(ctx) {
   // The Founder's motto, hung crooked in the corridor.
   {
     const a = poster(['Every department is a family.', 'Families share everything.'], { small: 'from the Founder\'s Handbook, page 8', w: 2.2, h: 1.3 });
-    a.position.set(-1.58, 1.9, 18.5); a.rotation.set(0, Math.PI / 2, 0.13);
+    a.position.set(-1.58, 1.9, 18.5); a.rotation.set(0, Math.PI / 2, tidy ? 0 : 0.13);
     group.add(a);
     interactables.push({ pos: V(-0.8, 0, 18.5), radius: 1.3, actions: { KeyE: { label: 'Read the crooked motto', btn: 'Read', fn: () => ui.dialog('A crooked motto', ['"Every department is a family. Families share everything."', 'Someone has pencilled underneath: "even the filing?"']) } } });
   }
@@ -291,7 +324,7 @@ export function build(ctx) {
       run(s * 21, -8, s * 15, -8); run(s * 11, -8, s * 5, -8);     // north departments' cross-aisle side
       run(s * 21, -4, s * 15, -4); run(s * 11, -4, s * 5, -4);     // south departments' cross-aisle side
     }
-    const fallen = 13;   // this one has come down and lies flat on the carpet
+    const fallen = tidy ? -1 : 13;   // this one has come down and lies flat on the carpet
     const inst = new THREE.InstancedMesh(boxGeo(2, 1.4, 0.08), mat(0x7f8a9a, { vertexColors: true }), panels.length);
     panels.forEach(([x, z, r], i) => {
       if (i === fallen) {
@@ -321,7 +354,7 @@ export function build(ctx) {
       const s = add({ x, z, top: 1.2, w: 1.6, h: 1.2, d: 0.8, color: 0xd9d6cc });
       s.mesh.visible = false; s.keepShadow = true;
       desks.setMatrixAt(i, m4.compose(at.set(x, 0.6, z), q.setFromAxisAngle(V(0, 1, 0), r), sc.set(1, 1, 1)));
-      if (rnd() < 0.7) { hp.push(x - 0.1, 1.0, z + 0.2); const k = 0.5 + rnd() * 0.5; hc.push(0.25 * k, 0.8 * k, 0.45 * k); }
+      if (rnd() < 0.7 || tidy) { hp.push(x - 0.1, 1.0, z + 0.2); const k = 0.5 + rnd() * 0.5; hc.push(0.25 * k, 0.8 * k, 0.45 * k); }
     });
     desks.castShadow = true; desks.receiveShadow = true;
     dress(desks, 'Desk');
@@ -332,11 +365,12 @@ export function build(ctx) {
   {
     const spots = [];
     for (const [x, z] of deskSpots) spots.push([x + jitter(0.4), z + 0.85 + jitter(0.3)]);
-    for (let i = 0; i < 8; i++) spots.push([jitter(4), -20 + rnd() * 28]);   // strays in the aisle
+    if (!tidy) for (let i = 0; i < 8; i++) spots.push([jitter(4), -20 + rnd() * 28]);   // strays in the aisle
     const chairs = new THREE.InstancedMesh(boxGeo(0.6, 1.0, 0.6), mat(0x7f8a9a, { vertexColors: true }), spots.length);
     spots.forEach(([x, z], i) => {
       const down = rnd() < 0.3;
-      if (down) chairs.setMatrixAt(i, m4.compose(at.set(x, 0.3, z), q.setFromEuler(e3.set(Math.PI / 2 * (rnd() < 0.5 ? 1 : -1), rnd() * 6, 0)), sc.set(1, 1, 1)));
+      if (tidy) chairs.setMatrixAt(i, m4.compose(at.set(x, 0.5, z), q.setFromEuler(e3.set(0, Math.PI, 0)), sc.set(1, 1, 1)));   // tucked in, facing the desk
+      else if (down) chairs.setMatrixAt(i, m4.compose(at.set(x, 0.3, z), q.setFromEuler(e3.set(Math.PI / 2 * (rnd() < 0.5 ? 1 : -1), rnd() * 6, 0)), sc.set(1, 1, 1)));
       else chairs.setMatrixAt(i, m4.compose(at.set(x, 0.5, z), q.setFromEuler(e3.set(0, rnd() * 6.28, 0)), sc.set(1, 1, 1)));
     });
     chairs.castShadow = true;
@@ -344,7 +378,7 @@ export function build(ctx) {
     group.add(chairs);
   }
   // Paper everywhere, as if a window had been left open in a gale.
-  {
+  if (!tidy) {
     const n = LOW ? 60 : 240;
     const pm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     const papers = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.22, 0.3).rotateX(-Math.PI / 2), pm, n);
@@ -361,7 +395,7 @@ export function build(ctx) {
     group.add(papers);
   }
   // Ceiling tiles that have come down: flat on the carpet, or leaning on walls and screens.
-  {
+  if (!tidy) {
     const spots = [];
     for (let i = 0; i < 10; i++) spots.push([jitter(20), 0.03, -23 + rnd() * 34, jitter(0.15), rnd() * 6, jitter(0.15)]);
     spots.push([-21.75, 0.6, -10, 0, Math.PI / 2, 1.15], [21.75, 0.6, 2.5, 0, Math.PI / 2, -1.15], [-4.7, 0.6, -21, 0, Math.PI / 2, -1.2], [8, 0.6, -23.75, -1.2, 0, 0], [-15, 0.6, 11.75, 1.2, 0, 0]);
@@ -371,7 +405,7 @@ export function build(ctx) {
     group.add(tiles);
   }
   // Archive boxes in leaning stacks.
-  {
+  if (!tidy) {
     const spots = [];
     const stack = (x, z, n) => { let lean = 0; for (let k = 0; k < n; k++) { lean += jitter(0.12); spots.push([x + lean * 0.4, 0.15 + k * 0.3, z + jitter(0.05), rnd() * 0.5 - 0.25, lean]); } };
     stack(-3.8, -20.5, 4); stack(-3.2, -19.8, 2); stack(4.2, -22.8, 3); stack(-20.8, -6.5, 3); stack(20.6, -5.4, 4); stack(13, -5, 2);
@@ -386,22 +420,23 @@ export function build(ctx) {
   // Pot plants nobody waters.
   {
     const spots = [[-21.3, -23.3], [21.3, -23.3], [-21.3, 11.3], [21.3, 11.3], [-4.4, 11.2], [4.4, -7.4], [-5.6, -4.6], [12.6, -7.4]];
-    const plants = new THREE.InstancedMesh(boxGeo(0.5, 1.1, 0.5), mat(0xa65a3a, { vertexColors: true }), spots.length);
+    const plants = new THREE.InstancedMesh(boxGeo(0.5, 1.1, 0.5), mat(0xa65a3a, { vertexColors: true }), spots.length);   // watered, once tidy
     spots.forEach(([x, z], i) => plants.setMatrixAt(i, m4.compose(at.set(x, 0.55, z), q.setFromEuler(e3.set(jitter(0.08), rnd() * 6, jitter(0.08))), sc.set(1, 1, 1))));
     plants.castShadow = true;
-    dress(plants, 'Plant');
+    dress(plants, tidy ? 'PlantGreen' : 'Plant');
     group.add(plants);
   }
   // Two water coolers: one still standing, one knocked over in a puddle.
   place('Cooler', -20.9, 0.65, -2.2, 0.3);
-  place('Cooler', 13.4, 0.2, -6.1, 0, (m) => { m.rotation.set(0, 0.5, Math.PI / 2); });
-  {
+  if (tidy) place('Cooler', 13.4, 0.65, -7.3, 0);
+  else place('Cooler', 13.4, 0.2, -6.1, 0, (m) => { m.rotation.set(0, 0.5, Math.PI / 2); });
+  if (!tidy) {
     const puddle = new THREE.Mesh(new THREE.CircleGeometry(1.1, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x5a7a90, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     puddle.position.set(14.4, 0.014, -5.6); puddle.scale.set(1.3, 1, 0.8);
     group.add(puddle);
   }
   // Leftovers from a welcome party: bunting (one string snapped), and balloons gone soft.
-  {
+  if (!tidy) {
     const strings = [
       { a: V(-5, 3.1, -19), b: V(5, 3.1, -18), sag: 0.7 },
       { a: V(-5, 3.0, -9.5), b: V(5, 2.6, -8.5), sag: 0.5 },
@@ -443,7 +478,7 @@ export function build(ctx) {
     group.add(balloons);
   }
   // A welcome banner across the aisle, hanging by one corner.
-  {
+  if (!tidy) {
     const c = document.createElement('canvas');
     c.width = 1024; c.height = 128;
     const g = c.getContext('2d');
@@ -462,6 +497,7 @@ export function build(ctx) {
   const frames = [];
   const hang = (lines, small, x, y, z, ry, tilt, wing = null) => {
     const p = poster(lines, { small, w: 1.9, h: 1.2 });
+    if (tidy) tilt = 0;
     p.position.set(x, y, z); p.rotation.set(0, ry, tilt);
     group.add(p);
     frames.push({ p, tilt, wing });
@@ -474,8 +510,13 @@ export function build(ctx) {
   hang(['Days since a', 'lost pallet: 0'], '', -21.97, 1.8, 8.5, Math.PI / 2, 0.15, 'ware');
   hang(['Numbers', 'never lie*'], '*terms apply', 21.97, 2.0, 1, -Math.PI / 2, 0.2, 'rep');
   hang(['Tomorrow\'s figures,', 'today, probably'], '', 21.97, 1.7, 8, -Math.PI / 2, -0.3, 'rep');
-  hang(['Team building', 'is cancelled'], 'see Hollis', -9.5, 2.2, -23.97, 0, 0.35);
-  hang(['One company.', 'One memo.'], 'the Board', 3.6, 1.6, 11.97, Math.PI, -0.2);
+  if (tidy) {
+    hang(['Team building', 'Thursday, 3pm'], 'all four departments', -9.5, 2.2, -23.97, 0, 0);
+    hang(['Four departments.', 'Four short lists.'], 'the Board', 3.6, 1.6, 11.97, Math.PI, 0);
+  } else {
+    hang(['Team building', 'is cancelled'], 'see Hollis', -9.5, 2.2, -23.97, 0, 0.35);
+    hang(['One company.', 'One memo.'], 'the Board', 3.6, 1.6, 11.97, Math.PI, -0.2);
+  }
   // Each department keeps its own time. None of them agree.
   const clocks = IDS.map((id, i) => {
     const w = WINGS[id];
@@ -496,11 +537,78 @@ export function build(ctx) {
     const minH = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.3, 0.01).translate(0, 0.14, 0.02), handMat);
     cg.add(hourH, minH);
     cg.position.set(w.s * 14, 2.7, w.north ? -23.97 : 11.97);
-    cg.rotation.set(0, w.north ? 0 : Math.PI, (i - 1.5) * 0.1);
+    cg.rotation.set(0, w.north ? 0 : Math.PI, tidy ? 0 : (i - 1.5) * 0.1);
     group.add(cg);
     // Shopfront's runs fast, Payments' keeps time, the Warehouse's runs backwards, Reports' has stopped.
-    return { hourH, minH, rate: [6, 1, -2, 0][i], t0: i * 1.7 };
+    // Once tidy, each still has its own clock, and they all keep the right time.
+    return { hourH, minH, rate: tidy ? 1 : [6, 1, -2, 0][i], t0: tidy ? 0 : i * 1.7 };
   });
+
+  // Once tidy: each department marked out as its own place, with its own carpet,
+  // a sign over its doorway, and a directory where the Central Records stood.
+  if (tidy) {
+    const css = (c) => '#' + new THREE.Color(c).getHexString(THREE.SRGBColorSpace);
+    const CH_LIST = { shop: 'elasticity · performance · availability', pay: 'security · auditability · data integrity · availability', ware: 'availability · data integrity', rep: 'security · data integrity' };
+    for (const id of IDS) {
+      const w = WINGS[id];
+      const rug = new THREE.Mesh(new THREE.PlaneGeometry(16, w.z1 - w.z0 - 1).rotateX(-Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: new THREE.Color(w.color).multiplyScalar(0.28), roughness: 0.95, transparent: true, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+      rug.position.set(w.s * 13.5, 0.006, (w.z0 + w.z1) / 2);
+      rug.receiveShadow = true;
+      group.add(rug);
+      // A header sign over the doorway from the aisle.
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 128;
+      const g = c.getContext('2d');
+      g.fillStyle = '#1e2226'; g.fillRect(0, 0, 512, 128);
+      g.fillStyle = css(w.color); g.fillRect(0, 0, 18, 128);
+      g.fillStyle = '#f4f4f0'; g.font = '700 52px Helvetica, Arial, sans-serif'; g.textBaseline = 'middle';
+      g.fillText(w.name, 40, 50);
+      g.fillStyle = css(w.color); g.font = '22px Helvetica, Arial, sans-serif';
+      g.fillText(CH_LIST[id], 40, 98);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      for (const side of [-1, 1]) {   // readable from the aisle and from inside
+        const plate = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 }));
+        plate.position.set(w.s * 5 + side * 0.03, 2.25, w.zE);
+        plate.rotation.y = side * Math.PI / 2;
+        group.add(plate);
+      }
+      for (const dz of [-1.95, 1.95]) {   // two slim posts hold it up
+        const post = new THREE.Mesh(boxGeo(0.08, 2.7, 0.08), mat(0x2a2e32, { vertexColors: true, metalness: 0.6 }));
+        post.position.set(w.s * 5, 1.35, w.zE + dz);
+        group.add(post);
+      }
+      const strip = halo(w.color, 2.4, 0.5);
+      strip.position.set(w.s * 5, 2.85, w.zE);
+      group.add(strip);
+    }
+    // The directory, where the Central Records used to stand.
+    {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 512;
+      const g = c.getContext('2d');
+      g.fillStyle = '#1e2226'; g.fillRect(0, 0, 256, 512);
+      g.fillStyle = '#f4f4f0'; g.font = '700 30px Helvetica, Arial, sans-serif'; g.textAlign = 'center';
+      g.fillText('DIRECTORY', 128, 60);
+      const rows = [['shop', '← Shopfront'], ['pay', 'Payments →'], ['ware', '← Warehouse'], ['rep', 'Reports →']];
+      rows.forEach(([id, txt], i) => {
+        g.fillStyle = css(WINGS[id].color); g.fillRect(28, 110 + i * 90, 200, 6);
+        g.fillStyle = '#f4f4f0'; g.font = '26px Helvetica, Arial, sans-serif';
+        g.fillText(txt, 128, 150 + i * 90);
+      });
+      g.fillStyle = '#9aa0a8'; g.font = 'italic 17px Helvetica, Arial, sans-serif';
+      g.fillText('Each keeps its own records.', 128, 490);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      add({ x: RX, z: RZ + 0.4, top: 2.4, w: 1.2, h: 2.4, d: 0.3, color: 0x2a2e32 });
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 }));
+      face.position.set(RX, 1.2, RZ + 0.56);
+      group.add(face);
+      place('PlantGreen', RX - 1.4, 0.55, RZ + 0.4);
+      place('PlantGreen', RX + 1.4, 0.55, RZ + 0.4);
+    }
+  }
 
   // Department name signs.
   for (const id of IDS) {
@@ -525,9 +633,11 @@ export function build(ctx) {
   // ════════════════════════════════════════════
   // Stage one: the Central Records, and the move that can't happen
   // ════════════════════════════════════════════
-  const records = add({ x: RX, z: RZ, top: 2.0, w: 3.0, h: 2.0, d: 0.8, color: 0xc9c1a6 });
-  dress(records.mesh, 'Records');
-  ui.label('Central Records', 'sign', V(RX, 2.7, RZ + 0.3)).maxDist = 18;
+  if (!tidy) {
+    const records = add({ x: RX, z: RZ, top: 2.0, w: 3.0, h: 2.0, d: 0.8, color: 0xc9c1a6 });
+    dress(records.mesh, 'Records');
+    ui.label('Central Records', 'sign', V(RX, 2.7, RZ + 0.3)).maxDist = 18;
+  }
   const drawers = DRAWERS.map((d, i) => {
     const m = new THREE.Mesh(boxGeo(0.5, 0.3, 0.7), mat(0xd6cfb6, { vertexColors: true }));
     m.castShadow = true;
@@ -607,9 +717,11 @@ export function build(ctx) {
   const dunmore = npc('mover', { body: 0x3a5f8a, skin: 0x9a6a48 }, 3.0, -17.6, -0.6, 'Dunmore', 'Dunmore, removals');
   dunmore.greet = () => f.dq === 1;
   const trolleyHome = V(3.4, 0.65, -15.4);
-  add({ x: trolleyHome.x, z: trolleyHome.z, top: 1.3, w: 1.2, h: 1.3, d: 0.8 }).mesh.visible = false;
   let trolley = null, roll = null;
-  place('Trolley', trolleyHome.x, trolleyHome.y, trolleyHome.z, Math.PI / 2).then((m) => { trolley = m; });
+  if (!tidy) {   // the job's done, and the trolley has gone back to the van
+    add({ x: trolleyHome.x, z: trolleyHome.z, top: 1.3, w: 1.2, h: 1.3, d: 0.8 }).mesh.visible = false;
+    place('Trolley', trolleyHome.x, trolleyHome.y, trolleyHome.z, Math.PI / 2).then((m) => { trolley = m; });
+  }
 
   let carrying = null;
   let shake = 0, blackout = 0;
@@ -628,6 +740,10 @@ export function build(ctx) {
     if (f.dDrill < 2) return ui.dialog('Hollis', [
       'The insurers want a fire drill: I switch the Warehouse\'s power off for a minute and see what happens. Last time, half the floor froze with it.',
       'The departments ring each other all day. There\'s a switchbox on each line, where you can change how they talk. Look at those first, then pull the drill lever by the aisle.',
+    ]);
+    if (tidy) return ui.dialog('Hollis', [
+      'Look at it. Each department with its own signs, its own lights, its own clock that actually tells the time. And the only cables left are the ones where one department really talks to another, in proper trays where you can see them.',
+      'Funny thing is, we didn\'t make everyone the same. We made it obvious where each one starts and stops.',
     ]);
     return ui.dialog('Hollis', ['Warehouse off for a minute, and the tills never stopped. I may even put the team-building poster back up.']);
   });
@@ -844,9 +960,24 @@ export function build(ctx) {
     const A = WINGS[L.from].hub, B = WINGS[L.to].hub;
     const [sx, sz] = L.at;
     const top = V(sx, 1.5, sz);
-    const curve = new THREE.CatmullRomCurve3([A.clone(), V((A.x + sx) / 2, 2.3, (A.z + sz) / 2), top.clone().setY(2.0), V((B.x + sx) / 2, 2.3, (B.z + sz) / 2), B.clone()]);
+    let curve;
+    if (tidy) {
+      // Neatly routed: straight up, along a tray at one height, down into the switchbox, and on.
+      const TY = 2.95;
+      const pts = [A.clone(), V(A.x, TY, A.z), V(A.x, TY, sz), V(sx, TY, sz), V(sx, 1.4, sz), V(sx, TY, sz), V(B.x, TY, sz), V(B.x, TY, B.z), B.clone()];
+      curve = new THREE.CurvePath();
+      for (let i = 1; i < pts.length; i++) if (!pts[i].equals(pts[i - 1])) curve.add(new THREE.LineCurve3(pts[i - 1], pts[i]));
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        if (a.y !== TY || b.y !== TY || a.equals(b)) continue;
+        const len = a.distanceTo(b);
+        const tr = new THREE.Mesh(boxGeo(a.x === b.x ? 0.22 : len + 0.22, 0.06, a.x === b.x ? len + 0.22 : 0.22), mat(0x9aa0a8, { vertexColors: true, metalness: 0.6, roughness: 0.4 }));
+        tr.position.set((a.x + b.x) / 2, TY - 0.07, (a.z + b.z) / 2);
+        group.add(tr);
+      }
+    } else curve = new THREE.CatmullRomCurve3([A.clone(), V((A.x + sx) / 2, 2.3, (A.z + sz) / 2), top.clone().setY(2.0), V((B.x + sx) / 2, 2.3, (B.z + sz) / 2), B.clone()]);
     const lm = new THREE.MeshStandardMaterial({ color: 0x3a1a14, emissive: PHONE, emissiveIntensity: 0.9, roughness: 0.5 });
-    const line = new THREE.Mesh(new THREE.TubeGeometry(curve, 60, 0.03, 5), lm);
+    const line = new THREE.Mesh(new THREE.TubeGeometry(curve, tidy ? 200 : 60, 0.03, 5), lm);
     group.add(line);
     const drop = new THREE.Mesh(boxGeo(0.03, 0.5, 0.03), lm);
     drop.position.set(sx, 1.75, sz);
@@ -868,7 +999,8 @@ export function build(ctx) {
   function refreshLinks() {
     for (const L of links) {
       const on = lineOpen();
-      L.line.visible = L.drop.visible = L.pulse.visible = on;
+      L.line.visible = L.pulse.visible = on;
+      L.drop.visible = on && !tidy;
       const tray = mode(L) === 'tray';
       L.lm.emissive.copy(tray ? TRAY : PHONE);
       L.ph.material.color.copy(tray ? TRAY : PHONE);
@@ -997,7 +1129,7 @@ export function build(ctx) {
     drift(t);
     flicker(t);
     // The lights: a sag whenever a tube catches, and a proper brownout now and then.
-    if (!LOW) {
+    if (!LOW && !tidy) {
       if (t > brownout.next) { brownout.until = t + 0.5 + rnd() * 0.4; brownout.next = t + 14 + rnd() * 12; flutter(); }
       const bo = t < brownout.until ? (Math.sin(t * 47) > 0 ? 0.45 : 0.25) : 0;
       dip = Math.max(0, dip - dt * 1.5);
@@ -1110,7 +1242,15 @@ export function build(ctx) {
     if (f.dq >= 3 && !has('quantum') && f.dMoved) ctx.spawnKeystone('quantum', V(RX, 1.4, RZ + 2.2));
     if (Object.keys(f.dSet).length === 4) ctx.spawnKeystone('scope', V(0, 1.4, -6));
     if (f.dDrill >= 2) ctx.spawnKeystone('dynamic', V(DX - 1.2, 1.4, DZ + 1.2));
-    if (!f.deptIntro) {
+    if (tidy && !f.deptTidy) {
+      f.deptTidy = true; save();
+      ui.dialog('Gilly, over the radio', [
+        'Now that\'s a different floor. But look at what Hollis actually tidied.',
+        'He didn\'t knock it into one big uniform open-plan office. Each department has its own carpet, its own lights, its own clock and its own sign, with its own short list of characteristics on it. The boundaries are clearer than ever.',
+        'And the cables: the tangle to the Central Records is gone, and the only lines left run in trays where one department genuinely talks to another. You can see every dependency at a glance.',
+        'That\'s good architecture in this chapter\'s terms. Not everything the same: each quantum clear about where it starts and stops, and honest about what it needs from the others.',
+      ]);
+    } else if (!f.deptIntro) {
       f.deptIntro = true; save();
       ui.dialog('Gilly, over the radio', [
         'Another door off the Measures Floor. Mind your step in here. They\'re half-way through a reorganisation, and it shows.',
@@ -1124,8 +1264,18 @@ export function build(ctx) {
     group, solids, interactables, update, setLens,
     title: 'The Departments',
     subtitle: 'Chapter 7 · The Scope of Architectural Characteristics',
-    spawns: { start: { pos: V(0, 0, 20.5), facing: 0 } },
-    onKeystone(id) {
+    mood: tidy ? 'departmentsTidy' : 'departments',
+    // "here" is for the tidy-up: the floor is rebuilt around you, where you stand.
+    spawns: { start: { pos: V(0, 0, 20.5), facing: 0 }, here: { pos: player.pos.clone(), facing: ctx.cam.yaw } },
+    async onKeystone(id) {
+      if (id === 'dynamic') {
+        await ui.dialog('Hollis', [
+          'Right. Everyone finally knows where their department starts and stops, who owns which records, and who they really need to talk to.',
+          'Which means I can sort this place out at last. Give me a moment.',
+        ]);
+        ctx.goto('departments', 'here', 'Hollis tidies up…');
+        return;
+      }
       if (id === 'quantum') ui.toast('Each department\'s head is by their notice board.', '', 4000);
       if (id === 'scope') { refreshLinks(); ui.toast('Hollis has traced the phone lines between departments.', '', 4500); }
     },
