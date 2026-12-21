@@ -1021,21 +1021,25 @@ def chair():
     return p.build(rough=0.85, metal=0.1)
 
 
-def plant():
-    """A neglected office pot plant: 0.5 x 0.5 x 1.1, centred. The leaves have given up."""
-    p = Prop('Plant')
+def plant(fresh=False):
+    """An office pot plant: 0.5 x 0.5 x 1.1, centred. Neglected, the leaves have given up;
+    fresh (PlantGreen), it's been watered and the leaves stand up."""
+    p = Prop('PlantGreen' if fresh else 'Plant')
     z0 = -0.55
     p.frustum(0.18, 0.23, 0.36, (0, 0, z0 + 0.18), 0xa65a3a, segs=10)            # terracotta pot
-    p.cyl(0.21, 0.03, (0, 0, z0 + 0.34), 0x3a2a1e, segs=10)                       # dry soil
+    p.cyl(0.21, 0.03, (0, 0, z0 + 0.34), 0x2a1e14 if fresh else 0x3a2a1e, segs=10)   # soil
     p.cyl(0.02, 0.45, (0, 0, z0 + 0.58), 0x5a5a32, segs=6)                        # the stem
     leaves = [(0.0, 0.5, 0x7a8a3a), (1.3, 0.35, 0x8a8a40), (2.5, 0.2, 0xa0904a), (3.6, 0.45, 0x6e7e36),
               (4.7, 0.1, 0xb09a52), (5.6, 0.3, 0x7a8a3a)]
+    if fresh:
+        leaves = [(a, -0.35, c) for a, _, c in [(0.0, 0, 0x3f8a3a), (1.05, 0, 0x4a9a42), (2.1, 0, 0x37803a), (3.15, 0, 0x4a9a42), (4.2, 0, 0x3f8a3a), (5.25, 0, 0x55a84a)]]
     for a, droop, c in leaves:   # each leaf hangs a little lower than the last
         x, y = math.cos(a), math.sin(a)
         top = (x * 0.05, y * 0.05, z0 + 0.8 - droop * 0.2)
         tip = (x * 0.24, y * 0.24, z0 + 0.58 - droop * 0.5)
         p.beam(top, tip, 0.07, c, h=0.015)
-    p.box((0.12, 0.08, 0.01), (0.16, -0.12, z0 + 0.01), 0xa0904a, 0.0, rot_z=0.6)   # a fallen leaf
+    if not fresh:
+        p.box((0.12, 0.08, 0.01), (0.16, -0.12, z0 + 0.01), 0xa0904a, 0.0, rot_z=0.6)   # a fallen leaf
     return p.build(rough=0.9, metal=0.0)
 
 
@@ -1184,7 +1188,7 @@ if __name__ == '__main__':
             *[market_stall(k) for k in KINDS], arch(), plinth(), *[block(k) for k in KINDS], cart(),
             post(), booth(), lectern(), council_table(),
             desk(), terminal(), cabinet(), conveyor(), check_arch(), fork(), diorama(),
-            chair(), plant(), cooler(), screen(), switchbox(), records(), drawer(), trolley(), corkboard(), archive_box()]
+            chair(), plant(), plant(fresh=True), cooler(), screen(), switchbox(), records(), drawer(), trolley(), corkboard(), archive_box()]
     for i, o in enumerate(objs):
         o.location.x = i * 6   # spread out in the file; the game re-centres each one
     os.makedirs(OUT, exist_ok=True)

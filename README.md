@@ -27,6 +27,7 @@ Play it: https://infinitybiscuit.github.io/softarch-game/
   - **The architecture quantum:** the removals man can't move Payments upstairs, because every department reads and writes the same Central Records. File each drawer in the department that owns it, until four departments become four things that can each move on their own.
   - **Characteristics per quantum:** every notice board carries one company-wide memo of six characteristics. Pin up each department's own short list instead (the pictures in that department straighten up when you do).
   - **Synchronous and asynchronous coupling:** the fire drill switches the Warehouse off, and anyone on the phone to it freezes too. Swap the calls that don't need an answer for notes in an in-tray, and keep the card payment on the phone.
+  - **Once all three are earned**, Hollis tidies the floor. The tidy-up shows structure, not sameness: each department gets its own carpet, tinted lights, sign (with its own characteristics), and a clock that keeps time, the Central Records become a directory, and the only cables left run in trays where one department talks to another.
 - **Cable Caverns, Chapter 3: Modularity.** Platforms are modules and cables are dependencies. Land on one and everything wired to it sways. There are three keystones:
   - **Cohesion:** sort the "Utils" pile into rooms.
   - **Coupling:** use the patch panel to cut accidental cables and socket the real ones until the change cost is low enough to open the exit.

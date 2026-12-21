@@ -75,7 +75,8 @@ let world = null;
 let worldName = '';
 const pickups = [];
 
-function goto(name, spawnName = 'start') {
+// note: what the fade says while the new world loads (default: the lift).
+function goto(name, spawnName = 'start', note = null) {
   const moving = !!world;
   if (world) { scene.remove(world.group); world.dispose?.(); }
   ui.clearLabels();
@@ -91,9 +92,9 @@ function goto(name, spawnName = 'start') {
   ui.where(world.title, world.subtitle);
   state.flags.lastWorld = name;
   save();
-  audio.music(name);
+  audio.music(world.mood || name);
   if (moving) audio.chime();
-  fadeText.textContent = moving ? `Lift to ${world.title}` : '';
+  fadeText.textContent = note ?? (moving ? `Lift to ${world.title}` : '');
   prepare();
 }
 
@@ -271,7 +272,7 @@ document.getElementById('btn-play').onclick = () => {
   document.getElementById('hud').classList.remove('hidden');
   playing = true;
   audio.unlock();
-  audio.music(worldName);
+  audio.music(world.mood || worldName);
   audio.chime();   // so you know straight away that sound is on
   document.body.classList.remove('on-title');
   if (!state.flags.metGilly) world.greet?.();

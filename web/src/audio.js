@@ -76,6 +76,10 @@ const MOODS = {
   departments: { bpm: 96, bright: 1300, drums: 0.95, mel: 0.1, arp: [0, 3], wob: 16,
     chords: [[57, 60, 64, 65], [58, 62, 65, 69], [55, 58, 62, 63], [56, 59, 63, 66]], bass: [45, 46, 43, 44],
     line: [0, 0, 12, 1, 0, 7, 0, 13] },
+  // The same floor once it's tidy: the same key, but the chords resolve, the wobble is gone, and it moves along briskly.
+  departmentsTidy: { bpm: 104, bright: 2100, drums: 0.9, mel: 0.12, arp: [0, 1, 2, 3], wob: 2,
+    chords: [[57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 67], [52, 55, 59, 64]], bass: [45, 41, 43, 40],
+    line: [0, 12, 7, 12, 0, 12, 10, 12] },
 };
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 
