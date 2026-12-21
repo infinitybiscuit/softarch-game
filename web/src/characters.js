@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { person } from './build.js';
 
-const VERSION = 4;   // bump when the models change, so phones fetch the new files
+const VERSION = 5;   // bump when the models change, so phones fetch the new files
 const loader = new GLTFLoader();
 const cache = new Map();
 function load(id) {

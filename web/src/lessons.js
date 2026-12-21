@@ -135,4 +135,29 @@ export const LESSONS = {
     code: '// Runs with the other tests, on every change.\ntest("screens never call the database", () => {\n  const bad = imports("screens/**")\n    .filter((i) => i.from.startsWith("database/"));\n  expect(bad).toEqual([]);\n});\n\ntest("no loops between modules", () => {\n  expect(findCycles("src/")).toEqual([]);\n});',
     codeNote: 'It looks like an ordinary test, but it checks the shape of the system, not what the system does.',
   },
+
+  quantum: {
+    name: 'The Architecture Quantum',
+    chapter: 'Chapter 7 · The Scope of Architectural Characteristics',
+    body: 'An architecture quantum is a part of a system that can be deployed on its own, together with everything it needs to run: its code, its data, and anything else it can\'t start without. It does one cohesive job. Drawing boxes on an org chart, or splitting code into services, doesn\'t make separate quanta if they all still read and write one shared database. They still have to be released, moved, patched and recovered together, so in every way that matters they are one thing. Give each part its own data, and let the others ask for what they need, and the parts become separate quanta.',
+    twin: 'Four VMs with four names and four owners, all running their databases on one shared LUN. You can\'t patch, move or fail over any one of them without the others, so for every change window they are one system. Give each its own storage and they become four.',
+    code: '// Before: four services, one database. One quantum.\nshopfront.db = "records-server/company";\npayments.db  = "records-server/company";\nwarehouse.db = "records-server/company";\n\n// After: each owns its own data. Four quanta.\nshopfront.db = "shop-db/orders";\npayments.db  = "pay-db/payments";\nwarehouse.db = "stock-db/stock";',
+    codeNote: 'The services didn\'t change. Where their data lives did, and that decides what can move on its own.',
+  },
+  scope: {
+    name: 'Characteristics Per Quantum',
+    chapter: 'Chapter 7 · The Scope of Architectural Characteristics',
+    body: 'Architecture characteristics belong to each quantum, not to the whole system. One company-wide list makes every part pay for every need: the overnight report gets servers that grow for a rush it will never see, and the shop\'s pages slow down under audit records nobody reads. Once a part can be deployed on its own, it can be scaled, secured and looked after on its own terms, with its own short list. That is why architects care where the quantum boundaries fall: they decide where each set of characteristics applies.',
+    twin: 'Card-payment compliance. You keep the card environment as small as you can, so the strictest controls apply only inside it, and the test lab and the intranet don\'t pay for them. Different tiers of backup, DR and patching for different systems is the same idea.',
+    code: '// One list for each quantum, not one for the company.\nconst characteristics = {\n  shopfront: ["elasticity", "performance", "availability"],\n  payments:  ["security", "auditability", "data integrity"],\n  warehouse: ["availability", "data integrity"],\n  reports:   ["security", "data integrity"],\n};',
+    codeNote: 'Ten things to build and look after, instead of twenty-four.',
+  },
+  dynamic: {
+    name: 'Synchronous and Asynchronous Coupling',
+    chapter: 'Chapter 7 · The Scope of Architectural Characteristics',
+    body: 'Quanta also depend on each other while the system runs, and how they talk matters. When one calls another and waits for the answer (synchronous), the two share characteristics for as long as the call lasts: if the one being called is slow or down, so is the caller. When one leaves a message and carries on (asynchronous), each runs at its own pace, and one can stop without stopping the other. That costs something too: the sender doesn\'t know the outcome straight away, so it needs a plan for when things go wrong. Some calls really do need an answer now. Keep those synchronous, and accept that the quantum you call must be as available and as fast as you need it to be.',
+    twin: 'Storage replication. Synchronous replication makes every write wait for the far site, so a slow link slows the primary down. Asynchronous replication lets the primary carry on and the copy catch up, at the cost of a little lag if you ever fail over.',
+    code: '// Synchronous: wait for the answer. The customer needs it.\nconst paid = await payments.charge(card, total);\nif (!paid) return "Card declined";\n\n// Asynchronous: leave a note, carry on.\nqueue.send("warehouse", { reserve: order.items });\nreturn "Thanks! We\'ll email when it ships.";',
+    codeNote: 'The first line ties the shop to Payments for a moment. The queue means the Warehouse can be down and the shop still sells.',
+  },
 };

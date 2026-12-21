@@ -997,6 +997,185 @@ def diorama():
     return p.build(rough=0.75, metal=0.05)
 
 
+# ── The Departments (Chapter 7) ──
+# The same office, half-way through a reorganisation that nobody finished.
+FABRIC, FABRIC_D, TRIM, CORK, PAPER = 0x7f8a9a, 0x5f6878, 0xa9adb2, 0xb88a52, 0xf3ecd8
+
+
+def chair():
+    """A swivel office chair: 0.6 x 0.6 x 1.0, centred, facing the front (-y)."""
+    p = Prop('Chair')
+    z0 = -0.5
+    for i in range(5):   # a five-star base on castors
+        a = i * 2 * math.pi / 5
+        p.beam((0, 0, z0 + 0.07), (math.cos(a) * 0.27, math.sin(a) * 0.27, z0 + 0.05), 0.04, 0x2a2c30)
+        p.cyl(0.03, 0.03, (math.cos(a) * 0.27, math.sin(a) * 0.27, z0 + 0.02), 0x1a1b1e, axis='X', segs=6)
+    p.cyl(0.03, 0.38, (0, 0, z0 + 0.26), STEEL, segs=8)                          # gas lift
+    p.box((0.5, 0.48, 0.08), (0, -0.02, z0 + 0.48), FABRIC, 0.03)                # seat
+    p.box((0.46, 0.07, 0.46), (0, 0.22, z0 + 0.78), FABRIC, 0.03)                # back
+    p.box((0.05, 0.05, 0.3), (0, 0.24, z0 + 0.58), 0x2a2c30, 0.0)                # back strut
+    for sx in (-1, 1):
+        p.box((0.05, 0.3, 0.04), (sx * 0.25, -0.02, z0 + 0.66), 0x2a2c30, 0.01)  # arm rests
+        p.box((0.04, 0.04, 0.16), (sx * 0.25, 0.08, z0 + 0.57), 0x2a2c30, 0.0)
+    p.box((0.2, 0.01, 0.12), (0.08, 0.18, z0 + 0.86), FABRIC_D, 0.0)             # a worn patch
+    return p.build(rough=0.85, metal=0.1)
+
+
+def plant():
+    """A neglected office pot plant: 0.5 x 0.5 x 1.1, centred. The leaves have given up."""
+    p = Prop('Plant')
+    z0 = -0.55
+    p.frustum(0.18, 0.23, 0.36, (0, 0, z0 + 0.18), 0xa65a3a, segs=10)            # terracotta pot
+    p.cyl(0.21, 0.03, (0, 0, z0 + 0.34), 0x3a2a1e, segs=10)                       # dry soil
+    p.cyl(0.02, 0.45, (0, 0, z0 + 0.58), 0x5a5a32, segs=6)                        # the stem
+    leaves = [(0.0, 0.5, 0x7a8a3a), (1.3, 0.35, 0x8a8a40), (2.5, 0.2, 0xa0904a), (3.6, 0.45, 0x6e7e36),
+              (4.7, 0.1, 0xb09a52), (5.6, 0.3, 0x7a8a3a)]
+    for a, droop, c in leaves:   # each leaf hangs a little lower than the last
+        x, y = math.cos(a), math.sin(a)
+        top = (x * 0.05, y * 0.05, z0 + 0.8 - droop * 0.2)
+        tip = (x * 0.24, y * 0.24, z0 + 0.58 - droop * 0.5)
+        p.beam(top, tip, 0.07, c, h=0.015)
+    p.box((0.12, 0.08, 0.01), (0.16, -0.12, z0 + 0.01), 0xa0904a, 0.0, rot_z=0.6)   # a fallen leaf
+    return p.build(rough=0.9, metal=0.0)
+
+
+def cooler():
+    """A water cooler: 0.4 x 0.4 x 1.3, centred, with a big blue bottle on top."""
+    p = Prop('Cooler')
+    z0 = -0.65
+    p.box((0.36, 0.36, 0.85), (0, 0, z0 + 0.425), 0xe6e4dc, 0.03)
+    p.box((0.2, 0.04, 0.12), (0, -0.19, z0 + 0.62), 0x3a3c40, 0.01)               # tap recess
+    p.box((0.04, 0.03, 0.04), (-0.05, -0.215, z0 + 0.64), 0x2f6fd0, 0.0)           # cold tap
+    p.box((0.04, 0.03, 0.04), (0.05, -0.215, z0 + 0.64), 0xd03a2f, 0.0)            # hot tap
+    p.box((0.22, 0.06, 0.02), (0, -0.2, z0 + 0.5), 0x9aa0a8, 0.0)                  # drip tray
+    p.cyl(0.15, 0.38, (0, 0, z0 + 1.07), 0x6fb0e6, segs=14)                         # the bottle
+    p.frustum(0.15, 0.05, 0.08, (0, 0, z0 + 0.87), 0x6fb0e6, segs=14)
+    p.cyl(0.13, 0.02, (0, 0, z0 + 1.0), 0x9fd0f6, segs=14)                          # water line
+    return p.build(rough=0.35, metal=0.05)
+
+
+def screen():
+    """A cubicle partition panel: 2.0 wide x 0.08 deep x 1.4 tall, centred. Grey fabric, steel trim."""
+    p = Prop('Screen')
+    W, D, H = 2.0, 0.08, 1.4
+    p.box((W - 0.06, D - 0.02, H - 0.08), (0, 0, -0.03), FABRIC, 0.01)
+    p.box((W, D, 0.05), (0, 0, H / 2 - 0.025), TRIM, 0.01)                         # top rail
+    for sx in (-1, 1):
+        p.box((0.04, D + 0.01, H - 0.05), (sx * (W / 2 - 0.02), 0, -0.025), TRIM, 0.005)
+        p.box((0.08, 0.3, 0.04), (sx * (W / 2 - 0.2), 0, -H / 2 + 0.02), 0x3a3c40, 0.0)   # feet
+    for sy in (-1, 1):   # a few pinned notes and a pushpin scar on each side
+        p.box((0.16, 0.005, 0.16), (-0.5, sy * (D / 2 + 0.002), 0.25), 0xf5e27a, 0.0)
+        p.box((0.22, 0.005, 0.28), (0.35, sy * (D / 2 + 0.002), 0.05), PAPER, 0.0)
+        p.box((0.3, 0.005, 0.06), (0.1, sy * (D / 2 + 0.002), -0.3), FABRIC_D, 0.0)
+    return p.build(rough=0.95, metal=0.05)
+
+
+def switchbox():
+    """Where two departments' line meets: 0.6 x 0.4 x 1.3, centred. A grey pillar with a
+    desk phone on one side of the top and a wire in-tray on the other (the game lights the one in use)."""
+    p = Prop('Switchbox')
+    z0 = -0.65
+    p.box((0.5, 0.34, 1.0), (0, 0, z0 + 0.5), 0x8a8f96, 0.02)
+    p.box((0.58, 0.4, 0.04), (0, 0, z0 + 1.02), 0x5f646b, 0.01)                    # top plate
+    p.box((0.3, 0.02, 0.2), (0, -0.175, z0 + 0.7), 0x2a2c30, 0.0)                   # label plate
+    p.box((0.22, 0.005, 0.05), (0, -0.188, z0 + 0.72), PAPER, 0.0)
+    # The phone, on the left.
+    p.box((0.2, 0.2, 0.07), (-0.14, 0, z0 + 1.08), 0x2f3236, 0.02)
+    p.box((0.22, 0.06, 0.05), (-0.14, 0.05, z0 + 1.14), 0x1e2023, 0.02)            # handset
+    p.box((0.1, 0.06, 0.01), (-0.14, -0.06, z0 + 1.117), 0xb8bcc0, 0.0)            # keypad
+    p.beam((-0.25, 0.05, z0 + 1.12), (-0.25, 0.05, z0 + 0.6), 0.015, 0x1e2023)      # curly cord
+    # The in-tray, on the right, with a note in it.
+    p.box((0.22, 0.26, 0.015), (0.14, 0, z0 + 1.05), 0x9aa0a8, 0.0)
+    for sx in (-1, 1):
+        p.box((0.01, 0.26, 0.07), (0.14 + sx * 0.11, 0, z0 + 1.08), 0x9aa0a8, 0.0)
+    p.box((0.18, 0.22, 0.01), (0.14, 0, z0 + 1.065), PAPER, 0.0)
+    return p.build(rough=0.6, metal=0.4)
+
+
+def records():
+    """The Central Records: 3.0 wide x 0.8 deep x 2.0 tall, centred, five drawer bays at the
+    front (-y). The bays are empty; the game slides its own drawers into them."""
+    p = Prop('Records')
+    W, D, H = 3.0, 0.8, 2.0
+    p.box((W, D, 0.1), (0, 0, H / 2 - 0.05), BEIGE, 0.02)                           # top
+    p.box((W, D, 0.12), (0, 0, -H / 2 + 0.06), STEEL, 0.02)                         # plinth
+    p.box((W, 0.05, H), (0, D / 2 - 0.025, 0), BEIGE, 0.0)                          # back
+    for i in range(6):
+        x = -W / 2 + 0.05 + i * (W - 0.1) / 5
+        p.box((0.1, D, H - 0.2), (x, 0, 0), BEIGE, 0.01)                            # uprights
+    for i in range(5):
+        x = -W / 2 + 0.05 + (i + 0.5) * (W - 0.1) / 5
+        p.box((0.46, D - 0.1, 0.02), (x, 0.03, -0.5), 0x3a3c40, 0.0)                # shelf for each drawer
+        p.box((0.46, 0.02, 0.6), (x, D / 2 - 0.06, -0.5), 0x2a2c30, 0.0)            # dark back of the bay
+        for k in range(3):   # papers stuffed in above, every which way
+            p.box((0.3, 0.02, 0.4), (x - 0.1 + k * 0.1, -0.05 + k * 0.08, 0.35 + k * 0.05), PAPER if k != 1 else 0xf5e27a, 0.0, rot_z=0.3 * (k - 1))
+    p.box((1.4, 0.02, 0.18), (0, -D / 2 - 0.01, H / 2 - 0.2), 0x2a2c30, 0.0)          # name plate
+    p.box((1.2, 0.01, 0.08), (0, -D / 2 - 0.022, H / 2 - 0.2), 0xd9b23a, 0.0)
+    return p.build(rough=0.6, metal=0.25)
+
+
+def drawer():
+    """One filing drawer, pulled out: 0.5 x 0.7 x 0.3, centred, its handle at the front (-y)."""
+    p = Prop('Drawer')
+    p.box((0.46, 0.66, 0.02), (0, 0.02, -0.14), 0xbab29a, 0.0)                       # floor
+    for sx in (-1, 1):
+        p.box((0.02, 0.66, 0.24), (sx * 0.22, 0.02, -0.03), 0xbab29a, 0.0)
+    p.box((0.46, 0.02, 0.24), (0, 0.34, -0.03), 0xbab29a, 0.0)
+    p.box((0.5, 0.03, 0.3), (0, -0.335, 0), 0xd6cfb6, 0.01)                          # front
+    p.box((0.18, 0.03, 0.03), (0, -0.36, 0.05), STEEL, 0.0)
+    p.box((0.14, 0.01, 0.05), (0, -0.355, -0.04), PAPER, 0.0)                         # label
+    for k in range(7):   # hanging files
+        p.box((0.4, 0.015, 0.22), (0, -0.25 + k * 0.08, 0.0), 0x7aa86a if k % 3 == 0 else 0xd8c890, 0.0)
+    return p.build(rough=0.7, metal=0.15)
+
+
+def trolley():
+    """A removals trolley with a stack of boxes: 1.2 x 0.8 x 1.3, centred, handle at the back (+y)."""
+    p = Prop('Trolley')
+    z0 = -0.65
+    p.box((1.1, 0.75, 0.05), (0, 0, z0 + 0.16), 0x3a5f8a, 0.01)                      # deck
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.cyl(0.07, 0.05, (sx * 0.45, sy * 0.28, z0 + 0.07), 0x1a1b1e, axis='X', segs=10)
+    p.beam((-0.45, 0.36, z0 + 0.18), (-0.45, 0.38, z0 + 1.25), 0.04, STEEL)
+    p.beam((0.45, 0.36, z0 + 0.18), (0.45, 0.38, z0 + 1.25), 0.04, STEEL)
+    p.beam((-0.45, 0.38, z0 + 1.25), (0.45, 0.38, z0 + 1.25), 0.05, 0x2a2c30)         # handle
+    stack = [((0.5, 0.45, 0.35), (-0.24, -0.05, 0.37), 0.05), ((0.45, 0.4, 0.32), (0.27, 0.0, 0.36), -0.08),
+             ((0.48, 0.42, 0.3), (-0.2, -0.04, 0.7), 0.12), ((0.36, 0.32, 0.25), (0.15, 0.02, 1.0), -0.2)]
+    for size, (x, y, z), r in stack:
+        p.box(size, (x, y, z0 + z), 0xb08a5a, 0.01, rot_z=r)
+        p.box((size[0] + 0.005, 0.06, size[2] + 0.005), (x, y, z0 + z), 0xd8c08a, 0.0, rot_z=r)   # tape
+    return p.build(rough=0.8, metal=0.1)
+
+
+def corkboard():
+    """A notice board on legs: 1.6 wide x 0.3 deep x 1.9 tall, centred, the board facing the front (-y)."""
+    p = Prop('Corkboard')
+    z0 = -0.95
+    for sx in (-1, 1):
+        p.box((0.06, 0.06, 1.8), (sx * 0.74, 0, z0 + 0.9), STEEL, 0.01)
+        p.box((0.08, 0.3, 0.04), (sx * 0.74, 0, z0 + 0.02), 0x3a3c40, 0.0)
+    p.box((1.6, 0.05, 1.0), (0, 0, z0 + 1.35), 0x8a6a42, 0.01)                         # frame
+    p.box((1.48, 0.06, 0.88), (0, -0.005, z0 + 1.35), CORK, 0.0)
+    notes = [(-0.5, 1.6, 0.25, 0.3, PAPER, 0.1), (-0.15, 1.5, 0.3, 0.22, 0xf5e27a, -0.15), (0.3, 1.65, 0.22, 0.2, 0xf0a0b0, 0.2),
+             (0.5, 1.2, 0.3, 0.36, PAPER, -0.05), (-0.45, 1.1, 0.2, 0.2, 0x9fd0f6, 0.3)]
+    for x, z, w, h, c, r in notes:
+        tmp_w = w
+        p.box((tmp_w, 0.01, h), (x, -0.04, z0 + z), c, 0.0)
+        p.box((0.025, 0.02, 0.025), (x, -0.05, z0 + z + h / 2 - 0.03), 0xd03a2f, 0.0)   # pin
+    return p.build(rough=0.9, metal=0.05)
+
+
+def archive_box():
+    """A cardboard archive box with a lid: 0.45 x 0.35 x 0.3, centred."""
+    p = Prop('Archive')
+    p.box((0.44, 0.34, 0.26), (0, 0, -0.02), 0xc9a878, 0.01)
+    p.box((0.46, 0.36, 0.06), (0, 0, 0.12), 0xb8986a, 0.01)
+    p.box((0.18, 0.005, 0.1), (0, -0.172, -0.02), PAPER, 0.0)
+    p.box((0.1, 0.01, 0.04), (0.14, -0.172, 0.04), 0x5a4a32, 0.0)                     # hand hole
+    return p.build(rough=0.95, metal=0.0)
+
+
 if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True)
     objs = [rack(), door_frame(), platform(), crate(), plank(), deck(), rail(), gate(), partition(),
@@ -1004,7 +1183,8 @@ if __name__ == '__main__':
             lever(), draft_table(), workbench(), fix_board(), stall(), lantern(), parapet(),
             *[market_stall(k) for k in KINDS], arch(), plinth(), *[block(k) for k in KINDS], cart(),
             post(), booth(), lectern(), council_table(),
-            desk(), terminal(), cabinet(), conveyor(), check_arch(), fork(), diorama()]
+            desk(), terminal(), cabinet(), conveyor(), check_arch(), fork(), diorama(),
+            chair(), plant(), cooler(), screen(), switchbox(), records(), drawer(), trolley(), corkboard(), archive_box()]
     for i, o in enumerate(objs):
         o.location.x = i * 6   # spread out in the file; the game re-centres each one
     os.makedirs(OUT, exist_ok=True)

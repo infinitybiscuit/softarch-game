@@ -285,7 +285,9 @@ export function floor(s, solids, opts = {}) {
 // Long pale strips in one draw call. Every so often one tube catches and
 // flickers, the way old ones do. spots: [x, y, z, turn] for each tube.
 // Call the returned function every frame; onFlicker runs as a flicker starts.
-export function tubes(group, spots, { color = 0xfff2c8, length = 1.8, onFlicker = null } = {}) {
+//   gap:  [shortest, extra random] seconds between flickers
+//   dead: indexes of tubes that have given up and only glow faintly
+export function tubes(group, spots, { color = 0xfff2c8, length = 1.8, onFlicker = null, gap = [6, 10], dead = [] } = {}) {
   const geo = new THREE.BoxGeometry(length, 0.09, 0.09);
   const m = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true });
   const mesh = new THREE.InstancedMesh(geo, m, spots.length);
@@ -294,12 +296,12 @@ export function tubes(group, spots, { color = 0xfff2c8, length = 1.8, onFlicker 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3();
   spots.forEach(([x, y, z, r], i) => {
     mesh.setMatrixAt(i, m4.compose(at.set(x, y, z), q.setFromAxisAngle(up, r || 0), one));
-    mesh.setColorAt(i, base);   // before the first frame, or WebGPU ignores instance colours
+    mesh.setColorAt(i, dead.includes(i) ? off : base);   // before the first frame, or WebGPU ignores instance colours
   });
   group.add(mesh);
   const hp = [], hc = [];
   const c = new THREE.Color(color);
-  for (const [x, y, z] of spots) { hp.push(x, y, z); hc.push(c.r * 0.6, c.g * 0.6, c.b * 0.6); }
+  spots.forEach(([x, y, z], i) => { const k = dead.includes(i) ? 0.04 : 0.6; hp.push(x, y, z); hc.push(c.r * k, c.g * k, c.b * k); });
   const glowPts = halos(hp, hc, 1.4);
   group.add(glowPts);
   let who = -1, until = 0, next = 4 + Math.random() * 6;
@@ -307,6 +309,7 @@ export function tubes(group, spots, { color = 0xfff2c8, length = 1.8, onFlicker 
     if (LOW || !spots.length) return;
     if (who < 0 && t > next) {
       who = Math.floor(Math.random() * spots.length);
+      if (dead.includes(who)) { next = t + 0.5; who = -1; return; }
       until = t + 0.5 + Math.random() * 0.9;
       onFlicker?.();
     }
@@ -318,7 +321,7 @@ export function tubes(group, spots, { color = 0xfff2c8, length = 1.8, onFlicker 
     const k = on ? 0.6 : 0.05;
     glowPts.geometry.attributes.color.setXYZ(who, c.r * k, c.g * k, c.b * k);
     glowPts.geometry.attributes.color.needsUpdate = true;
-    if (done) { who = -1; next = t + 6 + Math.random() * 10; }
+    if (done) { who = -1; next = t + gap[0] + Math.random() * gap[1]; }
   };
 }
 

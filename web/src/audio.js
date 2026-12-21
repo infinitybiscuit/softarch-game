@@ -71,6 +71,11 @@ const MOODS = {
   measures: { bpm: 112, bright: 2300, drums: 0.85, mel: 0.05, arp: [0, 1, 2, 3], wob: 2,
     chords: [[60, 63, 67, 70], [56, 60, 63, 67], [58, 62, 65, 68], [55, 59, 62, 65]], bass: [48, 44, 46, 43],
     line: [0, 12, 0, 12, 0, 12, 7, 12] },
+  // The Departments: a little off, like the building. Minor chords that lean on a
+  // flat second, a lurching bassline, and a lot of tape wobble.
+  departments: { bpm: 96, bright: 1300, drums: 0.95, mel: 0.1, arp: [0, 3], wob: 16,
+    chords: [[57, 60, 64, 65], [58, 62, 65, 69], [55, 58, 62, 63], [56, 59, 63, 66]], bass: [45, 46, 43, 44],
+    line: [0, 0, 12, 1, 0, 7, 0, 13] },
 };
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 
