@@ -1180,6 +1180,94 @@ def archive_box():
     return p.build(rough=0.95, metal=0.0)
 
 
+def trestle():
+    """A trestle table for laying cards out on: 2.0 x 1.1 x 0.85, centred."""
+    p = Prop('Trestle')
+    p.box((2.0, 1.1, 0.06), (0, 0, 0.395), WOOD, 0.01)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.beam((sx * 0.75, sy * 0.1, 0.36), (sx * 0.75, sy * 0.46, -0.425), 0.06, WOOD_D)
+        p.box((0.05, 0.62, 0.05), (sx * 0.75, 0, -0.12), WOOD_D, 0.0)
+    p.box((1.5, 0.05, 0.05), (0, 0, -0.12), WOOD_D, 0.0)
+    return p.build(rough=0.85, metal=0.05)
+
+
+def worker(part):
+    """A maker at a bench, 1.7 tall, centred, facing the front (-y). The coat and the rest are two
+    props, so the game can tint a whole crowd's coats by trade and leave their faces alone."""
+    z0 = -0.85
+    if part == 'coat':
+        p = Prop('WorkerCoat')
+        p.box((0.56, 0.36, 0.72), (0, 0, z0 + 0.94), 0xffffff, 0.09)
+        for sx in (-1, 1):   # sleeves, reaching forward to the bench
+            p.beam((sx * 0.34, 0.02, z0 + 1.22), (sx * 0.3, -0.24, z0 + 0.92), 0.16, 0xf0f0f0)
+        p.box((0.3, 0.02, 0.4), (0, -0.185, z0 + 0.92), 0xd8d8d8, 0.0)
+        return p.build(rough=0.85, metal=0.0)
+    p = Prop('WorkerBody')
+    for sx in (-1, 1):
+        p.box((0.2, 0.22, 0.6), (sx * 0.13, 0, z0 + 0.34), 0x2f3440, 0.04)
+        p.box((0.2, 0.32, 0.12), (sx * 0.13, -0.04, z0 + 0.06), 0x23262c, 0.03)
+        p.box((0.12, 0.14, 0.12), (sx * 0.29, -0.3, z0 + 0.88), 0xd8a88a, 0.04)      # hands
+    p.box((0.4, 0.38, 0.38), (0, -0.03, z0 + 1.5), 0xd8a88a, 0.1)                    # head
+    p.box((0.44, 0.4, 0.14), (0, 0.01, z0 + 1.7), 0x4a3526, 0.06)                    # hair
+    p.box((0.44, 0.12, 0.26), (0, 0.16, z0 + 1.58), 0x4a3526, 0.05)
+    for sx in (-1, 1):
+        p.box((0.05, 0.02, 0.07), (sx * 0.09, -0.225, z0 + 1.52), 0x15171c, 0.0)
+    return p.build(rough=0.8, metal=0.0)
+
+
+def film_camera():
+    """The training film's camera on its tripod: 0.9 x 0.9 x 1.6, centred, lens to the front (-y)."""
+    p = Prop('FilmCamera')
+    z0 = -0.8
+    for i in range(3):
+        a = math.pi / 2 + i * 2 * math.pi / 3
+        p.beam((0, 0, z0 + 1.15), (math.cos(a) * 0.42, math.sin(a) * 0.42, z0), 0.045, 0x2a2c30)
+    p.box((0.16, 0.16, 0.1), (0, 0, z0 + 1.18), IRON, 0.02)
+    p.box((0.24, 0.5, 0.28), (0, 0.04, z0 + 1.38), 0x33363c, 0.03)
+    p.cyl(0.09, 0.18, (0, -0.28, z0 + 1.38), 0x1a1b1e, axis='Y', segs=12)
+    p.cyl(0.07, 0.02, (0, -0.375, z0 + 1.38), 0x5a86b0, axis='Y', segs=12)
+    p.box((0.2, 0.16, 0.1), (0, 0.0, z0 + 1.57), 0x24262a, 0.02)
+    p.beam((0.13, -0.22, z0 + 1.6), (0.13, 0.15, z0 + 1.6), 0.07, 0x6a6e74)         # a furry microphone
+    p.box((0.03, 0.02, 0.03), (0.08, -0.215, z0 + 1.48), 0xff3020, 0.0)              # the red light
+    return p.build(rough=0.55, metal=0.3)
+
+
+def pallet():
+    """A low pallet: 2.3 x 1.7 x 0.16, centred."""
+    p = Prop('Pallet')
+    for i in range(6):
+        p.box((0.32, 1.7, 0.04), (-0.98 + i * 0.392, 0, 0.06), WOOD if i % 2 else 0xa9825a, 0.008)
+    for sy in (-0.75, 0, 0.75):
+        p.box((2.3, 0.12, 0.11), (0, sy, -0.02), WOOD_D, 0.01)
+    return p.build(rough=0.9, metal=0.0)
+
+
+def timber_rack():
+    """A rack of timber and offcuts against a wall: 3.0 x 0.8 x 2.4, centred, open to the front (-y)."""
+    p = Prop('TimberRack')
+    z0 = -1.2
+    for sx in (-1, 0, 1):
+        p.box((0.09, 0.09, 2.4), (sx * 1.42, 0.3, 0), IRON, 0.01)
+        for z in (0.35, 1.05, 1.75):
+            p.beam((sx * 1.42, 0.3, z0 + z), (sx * 1.42, -0.36, z0 + z + 0.06), 0.06, IRON)
+    tones = (WOOD, 0xa9825a, WOOD_D, 0xb8956a, 0x8a6a48)
+    for k, z in enumerate((0.35, 1.05, 1.75)):
+        for i in range(6 - k):
+            ln = 2.5 + ((i * 7 + k * 3) % 5) * 0.12
+            p.box((ln, 0.09, 0.05 + (i % 3) * 0.02), (((i * 5 + k) % 4 - 1.5) * 0.06, 0.2 - i * 0.1, z0 + z + 0.11 + (i % 2) * 0.02), tones[(i + k) % 5], 0.0)
+    return p.build(rough=0.85, metal=0.1)
+
+
+def pendant():
+    """A workshop lamp on its flex: 0.8 x 0.8 x 1.2, centred, shade at the bottom."""
+    p = Prop('Pendant')
+    p.box((0.02, 0.02, 0.85), (0, 0, 0.175), 0x1a1b1e, 0.0)
+    p.frustum(0.4, 0.1, 0.28, (0, 0, -0.4), 0x2f4a42, segs=16)
+    p.cyl(0.12, 0.05, (0, 0, -0.55), 0xfff2c8, segs=12)
+    return p.build(rough=0.5, metal=0.3)
+
+
 if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True)
     objs = [rack(), door_frame(), platform(), crate(), plank(), deck(), rail(), gate(), partition(),
@@ -1188,7 +1276,8 @@ if __name__ == '__main__':
             *[market_stall(k) for k in KINDS], arch(), plinth(), *[block(k) for k in KINDS], cart(),
             post(), booth(), lectern(), council_table(),
             desk(), terminal(), cabinet(), conveyor(), check_arch(), fork(), diorama(),
-            chair(), plant(), plant(fresh=True), cooler(), screen(), switchbox(), records(), drawer(), trolley(), corkboard(), archive_box()]
+            chair(), plant(), plant(fresh=True), cooler(), screen(), switchbox(), records(), drawer(), trolley(), corkboard(), archive_box(),
+            trestle(), worker('coat'), worker('body'), film_camera(), pallet(), timber_rack(), pendant()]
     for i, o in enumerate(objs):
         o.location.x = i * 6   # spread out in the file; the game re-centres each one
     os.makedirs(OUT, exist_ok=True)

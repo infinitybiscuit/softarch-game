@@ -108,3 +108,10 @@ body:not(.touch) .touch-only { display: none; }
 .title-inner { position: relative; }
 .eyebrow { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.18em; text-transform: uppercase; font-size: 11px; }
 #btn-sound { margin-left: 6px; }
+
+/* The Workshop's film crew: when someone talks to camera, the game's own display gets out of the way */
+#rec { display: none; position: fixed; top: max(18px, env(safe-area-inset-top)); left: max(18px, env(safe-area-inset-left)); color: #fff; font: 600 13px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.08em; text-shadow: 0 1px 3px #000; }
+#rec::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: #ff3020; animation: rec 1.2s steps(2, jump-none) infinite; }
+@keyframes rec { from { opacity: 1; } to { opacity: 0.15; } }
+body.filming #rec { display: block; }
+body.filming #hud, body.filming #where, body.filming #labels, body.filming #prompt, body.filming #toasts, body.wide #prompt, body.wide #touch { display: none; }

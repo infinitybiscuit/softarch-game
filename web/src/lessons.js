@@ -160,4 +160,29 @@ export const LESSONS = {
     code: '// Synchronous: wait for the answer. The customer needs it.\nconst paid = await payments.charge(card, total);\nif (!paid) return "Card declined";\n\n// Asynchronous: leave a note, carry on.\nqueue.send("warehouse", { reserve: order.items });\nreturn "Thanks! We\'ll email when it ships.";',
     codeNote: 'The first line ties the shop to Payments for a moment. The queue means the Warehouse can be down and the shop still sells.',
   },
+
+  components: {
+    name: 'Logical Components',
+    chapter: 'Chapter 8 · Component-Based Thinking',
+    body: 'Before choosing servers, services or databases, an architect works out the logical components: the main building blocks of the system, each one named for the work it does. To find them, ask who uses the system and what each of them is trying to get done, or follow one piece of work from start to finish. Then hand every requirement to the component it belongs to. The first set is a guess, and it changes as you learn more. Watch out for the entity trap: one component for each thing in the database, called something like Tool Manager. Everything ends up in it, and its name doesn\'t say what it does.',
+    twin: 'Naming servers after what\'s on them, not what they\'re for. Everything lands on the one called MISC, and nobody can tell you what breaks if it\'s switched off.',
+    code: '// The entity trap: what does this one do? "Manages."\ntool-manager/\n  everything.js\n\n// Named for the work they do.\ncatalogue/   search.js   addTool.js\nloans/       reserve.js  lend.js      takeBack.js\nrepairs/     report.js   passSafe.js\nfees/        lateFee.js  deposit.js',
+    codeNote: 'In code, a component is often just a folder. A good one tells a stranger where to look.',
+  },
+  partitioning: {
+    name: 'Technical and Domain Partitioning',
+    chapter: 'Chapter 8 · Component-Based Thinking',
+    body: 'The top level of a system can be split two ways. Technical partitioning groups code by its kind: screens together, business rules together, database code together. Domain partitioning groups it by business area, each with its own screens, rules and data. A change to one area stays in one place with the domain split, but crosses every layer with the technical one. A change to a whole layer is the other way round. Neither is free, so look at which kind of change comes up most. And remember Conway\'s law: systems grow to match the way the people building them are organised. If you want a different shape of system, reshape the teams to match.',
+    twin: 'Separate network, storage and server teams, against one team that runs a service from end to end. With the first, a new service is three tickets in three queues. With the second it\'s one, but every team needs someone who understands storage.',
+    code: '// By trade. "First day late is free" touches all three.\nscreens/fees.js   rules/fees.js   records/fees.js\n\n// By business area. It touches one folder.\nfees/\n  screen.js\n  rules.js      // if (daysLate <= 1) return 0;\n  records.js',
+    codeNote: 'Exactly the same files. Only the folders, and the people who look after them, have changed.',
+  },
+  granularity: {
+    name: 'Component Granularity',
+    chapter: 'Chapter 8 · Component-Based Thinking',
+    body: 'Granularity is how big each component is. Make one too big and unrelated jobs are stuck together: a small fix means opening, testing and releasing all of them. Make them too small and nothing gets done without many components talking to each other, and every link is one more thing to agree on and one more thing to go wrong. Look for jobs that change together and need each other, and keep those in one place. Then check the characteristics: if one part needs to grow or be locked down far more than the rest, that may be a reason to split it out. Nobody gets it right first time. You find the pieces, share out the work, check, and adjust.',
+    twin: 'One giant VM running every service, or a separate VM for every scheduled task. The first can\'t be patched without everyone\'s agreement. The second is hundreds of machines and firewall rules to do one simple job.',
+    code: '// Too small: four components to lend one ladder.\nformOpener.open();\nstockChecker.check(ladder);\ndateWriter.write(saturday);\nformCloser.close();\n\n// About right: one component, one clear job.\nloans.lend(ladder, { until: saturday });',
+    codeNote: 'The steps still happen, but inside Loans. Nobody else needs to know there are four of them.',
+  },
 };

@@ -80,6 +80,14 @@ const MOODS = {
   departmentsTidy: { bpm: 104, bright: 2100, drums: 0.9, mel: 0.12, arp: [0, 1, 2, 3], wob: 2,
     chords: [[57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 67], [52, 55, 59, 64]], bass: [45, 41, 43, 40],
     line: [0, 12, 7, 12, 0, 12, 10, 12] },
+  // The Workshop: a plodding, slightly wistful tune, as if for a programme about an ordinary place of work.
+  workshop: { bpm: 84, bright: 1300, drums: 0.6, mel: 0.16, arp: [3], wob: 6,
+    chords: [[55, 59, 62, 67], [54, 57, 62, 66], [52, 55, 59, 64], [55, 60, 64, 67]], bass: [43, 42, 40, 36],
+    line: [0, 0, 7, 0, 12, 0, 7, 0] },
+  // Finished: the same tune, a little quicker and brighter.
+  workshopDone: { bpm: 96, bright: 2200, drums: 0.8, mel: 0.18, arp: [1, 3], wob: 2,
+    chords: [[55, 59, 62, 67], [54, 57, 62, 66], [52, 55, 59, 64], [55, 60, 64, 67]], bass: [43, 42, 40, 36],
+    line: [0, 12, 7, 12, 0, 12, 7, 12] },
 };
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 
