@@ -297,6 +297,23 @@ export function build(ctx) {
     ui.label('Lift to the Old Data Centre', 'sign', V(1.3, 3.2, LZ)).maxDist = 12;
     interactables.push({ pos: V(0.6, 0, LZ), radius: 1.5, actions: { KeyE: { label: 'Take the lift to the Old Data Centre', btn: 'Go', fn: () => ctx.goto('hub', 'bazaar') } } });
   }
+  // At the east end of the cross-aisle: the way on to the Workshop, once this floor is in order.
+  {
+    const DX = 21.95, DZ = -6;
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.1, 1.0), mat(0x8a6a42, { roughness: 0.9 }));
+    door.position.set(DX, 1.05, DZ);
+    group.add(door);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), mat(0x8a8f96, { metalness: 0.8, roughness: 0.3 }));
+    knob.position.set(DX - 0.07, 1.0, DZ - 0.35);
+    group.add(knob);
+    ui.label('The Workshop', 'sign', V(DX - 0.3, 2.45, DZ)).maxDist = tidy ? 24 : 9;
+    if (tidy) { const h = halo(0xffc070, 1.6, 0.6); h.position.set(DX - 0.15, 2.3, DZ); group.add(h); }
+    interactables.push({ pos: V(DX - 1, 0, DZ), radius: 1.8, actions: { KeyE: { label: 'Open the door to the Workshop', btn: 'Open', fn: () => {
+      flutter();
+      if (tidy) return ctx.goto('workshop', 'start', 'Through to the Workshop');
+      return ui.dialog('The Workshop', ['Sawing, then a long silence, then one person laughing at his own joke.', 'The door is stuck behind something. Perhaps once the Departments are in order.']);
+    } } } });
+  }
   // The Founder's motto, hung crooked in the corridor.
   {
     const a = poster(['Every department is a family.', 'Families share everything.'], { small: 'from the Founder\'s Handbook, page 8', w: 2.2, h: 1.3 });
@@ -744,6 +761,7 @@ export function build(ctx) {
     if (tidy) return ui.dialog('Hollis', [
       'Look at it. Each department with its own signs, its own lights, its own clock that actually tells the time. And the only cables left are the ones where one department really talks to another, in proper trays where you can see them.',
       'Funny thing is, we didn\'t make everyone the same. We made it obvious where each one starts and stops.',
+      'We even found the door to the Workshop, at the east end of the middle aisle. Clive runs it. He\'ll tell you that himself.',
     ]);
     return ui.dialog('Hollis', ['Warehouse off for a minute, and the tills never stopped. I may even put the team-building poster back up.']);
   });
@@ -1155,7 +1173,7 @@ export function build(ctx) {
       const px = player.pos.x - g.position.x, pz = player.pos.z - g.position.z;
       const close = Math.hypot(px, pz) < 6;
       const want = close ? Math.atan2(px, pz) : n.face;
-      let dr = want - g.rotation.y;
+      let dr = want + Math.PI - g.rotation.y;   // the models face -z
       dr = Math.atan2(Math.sin(dr), Math.cos(dr));
       g.rotation.y += dr * Math.min(1, dt * 4);
       n.a.play(talking && close ? 'Talk' : close && n.greet() ? 'Wave' : 'Idle', 0.3);
@@ -1249,6 +1267,7 @@ export function build(ctx) {
         'He didn\'t knock it into one big uniform open-plan office. Each department has its own carpet, its own lights, its own clock and its own sign, with its own short list of characteristics on it. The boundaries are clearer than ever.',
         'And the cables: the tangle to the Central Records is gone, and the only lines left run in trays where one department genuinely talks to another. You can see every dependency at a glance.',
         'That\'s good architecture in this chapter\'s terms. Not everything the same: each quantum clear about where it starts and stops, and honest about what it needs from the others.',
+        'And there\'s a door you couldn\'t get to before, at the east end of the middle aisle. The Workshop. Chapter 8.',
       ]);
     } else if (!f.deptIntro) {
       f.deptIntro = true; save();
@@ -1266,7 +1285,7 @@ export function build(ctx) {
     subtitle: 'Chapter 7 · The Scope of Architectural Characteristics',
     mood: tidy ? 'departmentsTidy' : 'departments',
     // "here" is for the tidy-up: the floor is rebuilt around you, where you stand.
-    spawns: { start: { pos: V(0, 0, 20.5), facing: 0 }, here: { pos: player.pos.clone(), facing: ctx.cam.yaw } },
+    spawns: { start: { pos: V(0, 0, 20.5), facing: 0 }, workshop: { pos: V(20.2, 0, -6), facing: Math.PI / 2 }, here: { pos: player.pos.clone(), facing: ctx.cam.yaw } },
     async onKeystone(id) {
       if (id === 'dynamic') {
         await ui.dialog('Hollis', [

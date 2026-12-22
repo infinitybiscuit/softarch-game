@@ -791,7 +791,7 @@ export function build(ctx) {
       const px = player.pos.x - g.position.x, pz = player.pos.z - g.position.z;
       const close = Math.hypot(px, pz) < 6;
       const want = close ? Math.atan2(px, pz) : n.face;
-      let dr = want - g.rotation.y;
+      let dr = want + Math.PI - g.rotation.y;   // the models face -z
       dr = Math.atan2(Math.sin(dr), Math.cos(dr));
       g.rotation.y += dr * Math.min(1, dt * 4);
       n.a.play(talking && close ? 'Talk' : close && n.greet() ? 'Wave' : 'Idle', 0.3);

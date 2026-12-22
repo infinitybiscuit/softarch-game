@@ -216,6 +216,14 @@ def build_body(look):
         for side in (1, -1):
             parts.append(cyl(0.065, 0.02, (0.1 * side, 0.225, 1.6), rim, 'head', 14, rot=(math.pi / 2, 0, 0)))
         parts.append(box((0.08, 0.02, 0.015), (0, 0.23, 1.62), rim, 'head', 0))
+    if look.get('specs'):
+        # Open wire frames, so the eyes show through.
+        rim = material('specs', 0x3a2c20, 0.4, 0.3)
+        for side in (1, -1):
+            bpy.ops.mesh.primitive_torus_add(location=(0.1 * side, 0.232, 1.6), rotation=(math.pi / 2, 0, 0),
+                                             major_radius=0.072, minor_radius=0.011, major_segments=20, minor_segments=6)
+            parts.append(finish(bpy.context.active_object, rim, 'head'))
+        parts.append(box((0.06, 0.018, 0.016), (0, 0.235, 1.615), rim, 'head', 0))
     return parts
 
 
@@ -349,6 +357,11 @@ CHARACTERS = {
     'cashier': dict(name='Cashier', skin=0xc89070, top=0x30363e, tie=0xb8902a, neat=0x8a8a8a, glasses=True, trousers=0x26282e, wave=True),
     'storeman': dict(name='Storeman', skin=0x7a4e34, top=0x8a6d2e, hat=0xf0c419, trousers=0x3a3328, wave=True),
     'analyst': dict(name='Analyst', skin=0xe6b896, top=0x5e7fa8, collar=0xe9e2d0, hair=0xb05a2a, glasses=True, trousers=0x3e3a48, wave=True),
+    # The Workshop (Chapter 8).
+    'manager': dict(name='Manager', skin=0xeab898, top=0x3d4a5c, collar=0xf2efe6, tie=0xc8963a, neat=0x5a3a22, trousers=0x2e3644, wave=True),
+    'screens': dict(name='Screens', skin=0xf0c6a6, top=0x4f8f9a, collar=0xe9e2d0, hair=0xa8502c, trousers=0x3a3a48, wave=True),
+    'records': dict(name='Records', skin=0xe6bfa0, top=0x8a7a4e, tie=0x5a2e22, neat=0x2a2018, specs=True, trousers=0x4a4434, wave=True),
+    'rules': dict(name='Rules', skin=0x9a684a, top=0x7a5a86, apron=0xc9b896, hair=0x3a2a22, trousers=0x34303c, wave=True),
     'gilly': dict(name='Gilly', skin=0xd9a77c, top=0x6b4fa0, collar=0xe9e2d0, hair=0xd8d8d8, beard=0xe2e2e2, glasses=True, trousers=0x3b3f48, wave=True),
 }
 

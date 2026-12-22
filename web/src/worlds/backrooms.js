@@ -777,7 +777,7 @@ export function build(ctx) {
       const px = player.pos.x - g.position.x, pz = player.pos.z - g.position.z;
       const close = Math.hypot(px, pz) < 6;
       const face = walking ? Math.atan2(dx, dz) : close || talking ? Math.atan2(px, pz) : f.guild >= 2 ? Math.atan2(TX - g.position.x, TZ - g.position.z) : 0;
-      let dr = face - g.rotation.y;
+      let dr = face + Math.PI - g.rotation.y;   // the models face -z
       dr = Math.atan2(Math.sin(dr), Math.cos(dr));
       g.rotation.y += dr * Math.min(1, dt * 5);
       a.play(walking ? 'Run' : talking && close ? 'Talk' : close && f.guild < 1 && c.name === 'Hadley' ? 'Wave' : 'Idle', 0.25);
@@ -790,7 +790,7 @@ export function build(ctx) {
       const px = player.pos.x - g.position.x, pz = player.pos.z - g.position.z;
       const close = Math.hypot(px, pz) < 6;
       const face = close || talking ? Math.atan2(px, pz) : Math.PI;
-      let dr = face - g.rotation.y;
+      let dr = face + Math.PI - g.rotation.y;   // the models face -z
       dr = Math.atan2(Math.sin(dr), Math.cos(dr));
       g.rotation.y += dr * Math.min(1, dt * 4);
       wren.play(talking && close ? 'Talk' : close && f.fest < 1 ? 'Wave' : 'Idle', 0.3);

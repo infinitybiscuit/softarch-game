@@ -2,7 +2,7 @@
 //   Keystone "law1": cross the trench by one of two bridges and name what it traded away.
 //   Keystone "law2": find out why the strange wall is there before removing it.
 // Doors lead to the worlds: the Observatory (Chapter 2), Cable Caverns (Chapter 3) and the -ilities Bazaar
-// (Chapter 4, with the Back Rooms for Chapter 5 behind it, and the Measures Floor for Chapter 6 behind their staff door, with the Departments for Chapter 7 off it).
+// (Chapter 4, with the Back Rooms for Chapter 5 behind it, and the Measures Floor for Chapter 6 behind their staff door, with the Departments for Chapter 7 off it, and the Workshop for Chapter 8 off those).
 import * as THREE from 'three';
 import { box, boxGeo, mat, glow, moveTo } from '../build.js';
 import { actor } from '../characters.js';
@@ -131,7 +131,7 @@ export function build(ctx) {
   let talking = 0;
   const chatting = (fn) => async (...args) => { talking++; try { return await fn(...args); } finally { talking--; } };
   const gillyLbl = ui.label('Gilly', 'sign', V(-2.5, 2.4, 0));
-  const OBS = ['breadth', 'archdesign', 'tradeoffs', 'drivers'], CAV = ['cohesion', 'coupling', 'connascence'], BAZ = ['characteristics', 'leastworst'], BACK = ['translate', 'implicit', 'topthree'], MEAS = ['measure', 'complexity', 'fitness'], DEPT = ['quantum', 'scope', 'dynamic'];
+  const OBS = ['breadth', 'archdesign', 'tradeoffs', 'drivers'], CAV = ['cohesion', 'coupling', 'connascence'], BAZ = ['characteristics', 'leastworst'], BACK = ['translate', 'implicit', 'topthree'], MEAS = ['measure', 'complexity', 'fitness'], DEPT = ['quantum', 'scope', 'dynamic'], SHOP = ['components', 'partitioning', 'granularity'];
   const talkGilly = chatting(async () => {
     const has = (ids) => ids.filter((k) => state.keystones.has(k)).length;
     if (!state.flags.metGilly) return greet();
@@ -173,10 +173,15 @@ export function build(ctx) {
         has(DEPT) ? `${has(DEPT)} of ${DEPT.length} keystones from the Departments so far.` : 'Chapter 6 done. There\'s a door in the west wall of the Measures Floor, marked "under reorganisation". It\'s open for you now. Chapter 7.',
         'Behind it, four departments share one office and, it turns out, one filing cabinet. The question there is whether one set of characteristics really fits the whole system, or whether each part needs its own.',
       ]);
+    } else if (has(SHOP) < SHOP.length) {
+      await ui.dialog('Gilly', [
+        has(SHOP) ? `${has(SHOP)} of ${SHOP.length} keystones from the Workshop so far.` : 'Chapter 7 done, and only one of the book\'s foundations left. At the east end of the Departments\' middle aisle there\'s a door to the Workshop. Chapter 8.',
+        'You know what makes one quantum separate from another. The Workshop is about finding the pieces inside one, and getting them the right size. There\'s a film crew in. And a manager. I\'d allow extra time for the manager.',
+      ]);
     } else {
       await ui.dialog('Gilly', [
-        'Twenty keystones. That\'s the Prologue and Chapters 2 to 7 done, the whole of the book\'s foundations bar one.',
-        'Next is Chapter 8: component-based thinking. How you find the pieces inside a quantum in the first place. That opens in the next stage.',
+        'Twenty-three keystones. That\'s Chapters 1 to 8, the whole of Act 1. Foundations, done.',
+        'Act 2 is the styles: layers, pipelines, events, services and the rest. The well-known ways of arranging the pieces you\'ve learned to find. That opens in the next stage.',
       ]);
     }
   });
@@ -269,7 +274,7 @@ export function build(ctx) {
   const doors = [
     { x: -9, name: 'The Observatory', ch: 'Ch 2 · Architectural Thinking', open: true, world: 'observatory' },
     { x: 0, name: 'Cable Caverns', ch: 'Ch 3 · Modularity', open: true, world: 'caverns' },
-    { x: 9, name: 'The -ilities Bazaar', ch: 'Ch 4–6 · Characteristics', open: true, world: 'bazaar' },
+    { x: 9, name: 'The -ilities Bazaar', ch: 'Ch 4–8 · Characteristics and components', open: true, world: 'bazaar' },
   ];
   const openPortals = [];
   for (const d of doors) {

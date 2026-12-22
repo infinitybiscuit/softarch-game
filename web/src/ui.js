@@ -11,7 +11,10 @@ const $ = (id) => document.getElementById(id);
 let busy = false;
 export const isBusy = () => busy;
 // While a dialogue or card is open, hide the touch controls so they can't cover its buttons.
-function setBusy(b) { busy = b; document.body.classList.toggle('busy', b); }
+// Closing one waits a moment before letting go, so the same tap can't also walk or use something;
+// if another opens in that moment, the wait is called off and the screen stays busy.
+let letGo = 0;
+function setBusy(b) { clearTimeout(letGo); busy = b; document.body.classList.toggle('busy', b); }
 
 // ── HUD ──
 export function hud(state, world) {
@@ -97,7 +100,7 @@ export function dialog(who, lines, choices = null) {
       removeEventListener('keydown', onKey);
       box.removeEventListener('click', onClick);
       box.classList.add('hidden');
-      setTimeout(() => setBusy(false), 50);
+      letGo = setTimeout(() => setBusy(false), 50);
       resolve(n);
     }
     addEventListener('keydown', onKey);
@@ -123,7 +126,7 @@ export function lessonCard(l) {
       $('card').classList.add('hidden');
       $('card-ok').onclick = null;
       removeEventListener('keydown', onKey);
-      setTimeout(() => setBusy(false), 50);
+      letGo = setTimeout(() => setBusy(false), 50);
       resolve();
     };
     const onKey = (e) => { if (e.code === 'Enter' || e.code === 'Escape') close(); };
