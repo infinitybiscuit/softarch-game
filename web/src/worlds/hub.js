@@ -3,6 +3,7 @@
 //   Keystone "law2": find out why the strange wall is there before removing it.
 // Doors lead to the worlds: the Observatory (Chapter 2), Cable Caverns (Chapter 3) and the -ilities Bazaar
 // (Chapter 4, with the Back Rooms for Chapter 5 behind it, and the Measures Floor for Chapter 6 behind their staff door, with the Departments for Chapter 7 off it, and the Workshop for Chapter 8 off those).
+// The south wall has the way to Act 2: the Ferry Terminal (Chapter 9), once the Workshop is done.
 import * as THREE from 'three';
 import { box, boxGeo, mat, glow, moveTo } from '../build.js';
 import { actor } from '../characters.js';
@@ -131,7 +132,7 @@ export function build(ctx) {
   let talking = 0;
   const chatting = (fn) => async (...args) => { talking++; try { return await fn(...args); } finally { talking--; } };
   const gillyLbl = ui.label('Gilly', 'sign', V(-2.5, 2.4, 0));
-  const OBS = ['breadth', 'archdesign', 'tradeoffs', 'drivers'], CAV = ['cohesion', 'coupling', 'connascence'], BAZ = ['characteristics', 'leastworst'], BACK = ['translate', 'implicit', 'topthree'], MEAS = ['measure', 'complexity', 'fitness'], DEPT = ['quantum', 'scope', 'dynamic'], SHOP = ['components', 'partitioning', 'granularity'];
+  const OBS = ['breadth', 'archdesign', 'tradeoffs', 'drivers'], CAV = ['cohesion', 'coupling', 'connascence'], BAZ = ['characteristics', 'leastworst'], BACK = ['translate', 'implicit', 'topthree'], MEAS = ['measure', 'complexity', 'fitness'], DEPT = ['quantum', 'scope', 'dynamic'], SHOP = ['components', 'partitioning', 'granularity'], TERM = ['mudball', 'distributed', 'fallacies'];
   const talkGilly = chatting(async () => {
     const has = (ids) => ids.filter((k) => state.keystones.has(k)).length;
     if (!state.flags.metGilly) return greet();
@@ -178,10 +179,16 @@ export function build(ctx) {
         has(SHOP) ? `${has(SHOP)} of ${SHOP.length} keystones from the Workshop so far.` : 'Chapter 7 done, and only one of the book\'s foundations left. At the east end of the Departments\' middle aisle there\'s a door to the Workshop. Chapter 8.',
         'You know what makes one quantum separate from another. The Workshop is about finding the pieces inside one, and getting them the right size. There\'s a film crew in. And a manager. I\'d allow extra time for the manager.',
       ]);
+    } else if (has(TERM) < TERM.length) {
+      await ui.dialog('Gilly', [
+        has(TERM) ? `${has(TERM)} of ${TERM.length} keystones from the Ferry Terminal so far.` : 'That\'s Act 1 done. Foundations: you can find the pieces of a system and say what matters about it. Act 2 is the styles, the well-known ways of arranging those pieces.',
+        'It turns out the company has offshore branches. Nine of them, each an office run entirely in one style. Nobody at head office remembers opening them. The payslips go out, so somebody must be there.',
+        'You get there by ferry. The doors behind you, in the south wall, go to the Ferry Terminal. Chapter 9. It\'s about boats and messages that don\'t arrive, so you\'ll feel at home.',
+      ]);
     } else {
       await ui.dialog('Gilly', [
-        'Twenty-three keystones. That\'s Chapters 1 to 8, the whole of Act 1. Foundations, done.',
-        'Act 2 is the styles: layers, pipelines, events, services and the rest. The well-known ways of arranging the pieces you\'ve learned to find. That opens in the next stage.',
+        'The fog\'s lifted, then. You know what a system looks like with no style at all, you know when to put it all in one building, and you know what the water costs when you don\'t.',
+        'The first branch is Chapter 10: Layered. A palace where every form has to go through every floor. The ferry sails there in the next stage.',
       ]);
     }
   });
@@ -304,6 +311,34 @@ export function build(ctx) {
     } } } });
   }
 
+  // ── The south wall: double doors to the quay, and Act 2 ──
+  const act2 = SHOP.every((k) => state.keystones.has(k));
+  {
+    const X = 3.5, Z = 11.6;
+    const frame = [
+      add({ x: X - 2, z: Z, top: 4, w: 0.6, h: 4, d: 0.8, color: 0x50606f }),
+      add({ x: X + 2, z: Z, top: 4, w: 0.6, h: 4, d: 0.8, color: 0x50606f }),
+      add({ x: X, z: Z, top: 4.6, w: 4.6, h: 0.6, d: 0.8, color: 0x50606f }),
+    ];
+    for (const f of frame) f.keepShadow = true;
+    prop('DoorFrame').then((pr) => {
+      if (!pr) return;
+      for (const f of frame) f.mesh.visible = false;
+      const m = new THREE.Mesh(pr.geometry, pr.material);
+      m.position.set(X, 2.3, Z); m.rotation.y = Math.PI;
+      m.castShadow = true; m.receiveShadow = true;
+      group.add(m);
+    });
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 4), new THREE.MeshBasicMaterial({ color: act2 ? 0xffd9a0 : 0x333a44, transparent: true, opacity: act2 ? 0.7 : 0.8 }));
+    pane.position.set(X, 2, 11.75); pane.rotation.y = Math.PI;
+    group.add(pane);
+    ui.label('To the Ferry Terminal<br><small>Ch 9 · Foundations of the styles</small>', 'sign', V(X, 5.2, 11.2)).maxDist = 30;
+    interactables.push({ pos: V(X, 0, 10.6), radius: 2.2, actions: { KeyE: { label: act2 ? 'Go out to the Ferry Terminal' : 'Doors to the quay', btn: act2 ? 'Go' : 'Look', fn: () => {
+      if (act2) return ctx.goto('terminal', 'start', 'Out to the quay');
+      return ui.dialog('Doors to the quay', ['A pair of doors you hadn\'t noticed before. They smell of the sea, which is a long way from here.', 'A card in the window says "Act 2. Opens when the Workshop is finished."']);
+    } } } });
+  }
+
   floor(hallFloor, solids);   // after everything that stands on it is in place
   floor(island, solids, { tile: 2 });
 
@@ -345,6 +380,7 @@ export function build(ctx) {
       caverns: { pos: V(0, 0, -26), facing: Math.PI },
       observatory: { pos: V(-9, 0, -26), facing: Math.PI },
       bazaar: { pos: V(9, 0, -26), facing: Math.PI },
+      terminal: { pos: V(3.5, 0, 8.6), facing: 0 },
     },
     dispose() { gillyLbl.el.remove(); },
   };

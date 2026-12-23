@@ -362,6 +362,9 @@ CHARACTERS = {
     'screens': dict(name='Screens', skin=0xf0c6a6, top=0x4f8f9a, collar=0xe9e2d0, hair=0xa8502c, trousers=0x3a3a48, wave=True),
     'records': dict(name='Records', skin=0xe6bfa0, top=0x8a7a4e, tie=0x5a2e22, neat=0x2a2018, specs=True, trousers=0x4a4434, wave=True),
     'rules': dict(name='Rules', skin=0x9a684a, top=0x7a5a86, apron=0xc9b896, hair=0x3a2a22, trousers=0x34303c, wave=True),
+    # The Ferry Terminal (Chapter 9).
+    'captain': dict(name='Captain', skin=0x8a5a3e, top=0x22344a, collar=0xf2efe6, hat=0xf3ead8, tie=0xd8684a, trousers=0x1c2430, wave=True),
+    'shedkeeper': dict(name='Shedkeeper', skin=0xe0ab88, top=0xe0b02c, beard=0x9a8a78, hair=0x9a8a78, trousers=0x3a4650, wave=True),
     'gilly': dict(name='Gilly', skin=0xd9a77c, top=0x6b4fa0, collar=0xe9e2d0, hair=0xd8d8d8, beard=0xe2e2e2, glasses=True, trousers=0x3b3f48, wave=True),
 }
 

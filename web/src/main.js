@@ -18,8 +18,9 @@ import * as backrooms from './worlds/backrooms.js';
 import * as measures from './worlds/measures.js';
 import * as departments from './worlds/departments.js';
 import * as workshop from './worlds/workshop.js';
+import * as terminal from './worlds/terminal.js';
 
-const WORLDS = { hub, observatory, caverns, bazaar, backrooms, measures, departments, workshop };
+const WORLDS = { hub, observatory, caverns, bazaar, backrooms, measures, departments, workshop, terminal };
 const SAVE_KEY = 'softarch-keystone-v1';
 
 // ── Saved progress ──

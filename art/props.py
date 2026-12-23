@@ -1,7 +1,8 @@
-"""Build Keystone's environment props in Blender and export them as one glTF.
+"""Build Keystone's environment props in Blender and export them as glTF.
 
 Run from the repo root (needs Blender as a Python module: pip install bpy):
-    python art/props.py
+    python art/props.py          (both packs)
+    python art/props.py act2     (only the Act 2 pack)
 
 Each prop is a single mesh with one material and per-face vertex colours, so
 the game can draw many copies as one instanced mesh. Every prop is centred on
@@ -11,6 +12,7 @@ Axes here: x = width, y = depth, z = height. "Front" is +x for the rack.
 """
 import math
 import os
+import sys
 
 import bpy
 import bmesh
@@ -90,6 +92,31 @@ class Prop:
         for v in tmp.verts:
             v.co.z *= squash
         bmesh.ops.translate(tmp, vec=Vector(centre), verts=tmp.verts)
+        self._merge(tmp, color)
+
+    def slab(self, size, centre, rot, color, bevel=0.0):
+        """A box turned any way you like: rot is (x, y, z) in radians."""
+        from mathutils import Euler
+        tmp = bmesh.new()
+        bmesh.ops.create_cube(tmp, size=1.0)
+        bmesh.ops.scale(tmp, vec=Vector(size), verts=tmp.verts)
+        if bevel:
+            bmesh.ops.bevel(tmp, geom=tmp.edges, offset=bevel, segments=1, affect='EDGES', profile=0.5)
+        bmesh.ops.rotate(tmp, verts=tmp.verts, cent=Vector((0, 0, 0)), matrix=Euler(rot).to_matrix())
+        bmesh.ops.translate(tmp, vec=Vector(centre), verts=tmp.verts)
+        self._merge(tmp, color)
+
+    def prism(self, outline, z0, z1, color):
+        """A flat outline [(x, y), ...], going anticlockwise, pulled up from z0 to z1."""
+        tmp = bmesh.new()
+        lo = [tmp.verts.new((x, y, z0)) for x, y in outline]
+        hi = [tmp.verts.new((x, y, z1)) for x, y in outline]
+        n = len(outline)
+        tmp.faces.new(hi)
+        tmp.faces.new(lo[::-1])
+        for i in range(n):
+            j = (i + 1) % n
+            tmp.faces.new((lo[i], lo[j], hi[j], hi[i]))
         self._merge(tmp, color)
 
     def _merge(self, tmp, color):
@@ -1268,20 +1295,426 @@ def pendant():
     return p.build(rough=0.5, metal=0.3)
 
 
-if __name__ == '__main__':
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    objs = [rack(), door_frame(), platform(), crate(), plank(), deck(), rail(), gate(), partition(),
-            tower(), dome_hut(), stair(), telescope(), tablet(), weight(), scale_stand(), scale_beam(), scale_pan(),
-            lever(), draft_table(), workbench(), fix_board(), stall(), lantern(), parapet(),
-            *[market_stall(k) for k in KINDS], arch(), plinth(), *[block(k) for k in KINDS], cart(),
-            post(), booth(), lectern(), council_table(),
-            desk(), terminal(), cabinet(), conveyor(), check_arch(), fork(), diorama(),
-            chair(), plant(), plant(fresh=True), cooler(), screen(), switchbox(), records(), drawer(), trolley(), corkboard(), archive_box(),
-            trestle(), worker('coat'), worker('body'), film_camera(), pallet(), timber_rack(), pendant()]
+# ── The Ferry Terminal (Chapter 9) ───────────────────────────
+# Streamline Moderne: long low lines, rounded ends, speed stripes, portholes,
+# ship's rails. All of these stand on the floor (z = 0) and face -y.
+CREAM, CREAM_D, SEA, CORAL, NAVY, GLASS, CHROME = 0xf3ead8, 0xd9cdb6, 0x2f6a6c, 0xd8684a, 0x22344a, 0x2a4450, 0xb8c0c4
+
+
+def capsule(x0, x1, r, o=0.0, left=True, right=True, segs=14):
+    """An outline from x0 to x1, 2r deep, with rounded ends where asked. o pushes it outwards."""
+    pts = []
+    R = r + o
+    if right:
+        pts += [(x1 - r + R * math.cos(a), R * math.sin(a)) for a in (-math.pi / 2 + math.pi * i / segs for i in range(segs + 1))]
+    else:
+        pts += [(x1, -R), (x1, R)]
+    if left:
+        pts += [(x0 + r + R * math.cos(a), R * math.sin(a)) for a in (math.pi / 2 + math.pi * i / segs for i in range(segs + 1))]
+    else:
+        pts += [(x0, R), (x0, -R)]
+    return pts
+
+
+def around(outline, step):
+    """Points spaced evenly along an outline."""
+    out = []
+    n = len(outline)
+    carry = 0.0
+    for i in range(n):
+        a, b = Vector(outline[i]), Vector(outline[(i + 1) % n])
+        d = (b - a).length
+        while carry < d:
+            out.append(tuple(a + (b - a) * (carry / d)))
+            carry += step
+        carry -= d
+    return out
+
+
+def ship_rail(p, outline, z, h=0.75, step=1.2, bars=2):
+    for x, y in around(outline, step):
+        p.box((0.05, 0.05, h), (x, y, z + h / 2), CHROME)
+    n = len(outline)
+    for k in range(bars):
+        zz = z + h * (k + 1) / bars
+        for i in range(n):
+            a, b = outline[i], outline[(i + 1) % n]
+            p.beam((*a, zz), (*b, zz), 0.045, CHROME)
+
+
+def terminal_wing():
+    """Half the terminal: 13 wide, 8 deep, 4.6 tall, round at the -x end. Same back and front."""
+    p = Prop('TerminalWing')
+    def o(d): return capsule(-6.5, 6.5, 4.0, d, right=False)
+    p.prism(o(0.06), 0, 0.45, SEA)
+    p.prism(o(0), 0.45, 1.5, CREAM)
+    p.prism(o(0.1), 1.42, 1.54, CREAM_D)
+    p.prism(o(-0.12), 1.5, 2.95, GLASS)
+    p.prism(o(0), 2.95, 4.1, CREAM)
+    for z, c in ((3.12, CORAL), (3.36, SEA), (3.6, CORAL)):
+        p.prism(o(0.05), z, z + 0.1, c)
+    p.prism(o(0.4), 4.05, 4.3, CREAM_D)
+    p.prism(o(-0.4), 4.3, 4.6, CREAM)
+    for x, y in around(o(-0.03), 1.05):
+        p.box((0.08, 0.08, 1.5), (x, y, 2.22), CHROME)
+    p.prism(o(-0.04), 2.2, 2.26, CHROME)
+    ship_rail(p, o(-0.6), 4.6, step=1.6)
+    return p.build(rough=0.55, metal=0.05)
+
+
+def terminal_bridge():
+    """What spans the way through: a roof slab, a ship's bridge on top, and a tall fin."""
+    p = Prop('TerminalBridge')
+    p.box((8.0, 8.8, 0.5), (0, 0, 4.85), CREAM, 0.08)
+    p.box((8.04, 8.9, 0.1), (0, 0, 4.72), CORAL)
+    def o(d): return capsule(-3.8, 3.8, 2.4, d)
+    p.prism(o(0), 5.1, 5.9, CREAM)
+    p.prism(o(-0.12), 5.9, 6.9, GLASS)
+    for x, y in around(o(-0.03), 0.95):
+        p.box((0.08, 0.08, 1.0), (x, y, 6.4), CHROME)
+    p.prism(o(0.35), 6.9, 7.15, CREAM_D)
+    p.prism(o(-0.5), 7.15, 7.45, CREAM)
+    ship_rail(p, o(-0.6), 7.4, h=0.65, step=1.4)
+    p.box((1.0, 2.6, 6.2), (0, 0.2, 9.4), CREAM, 0.2)          # the fin
+    for k in range(5):
+        p.box((1.1, 2.7, 0.12), (0, 0.2, 10.4 + k * 0.32), CORAL if k % 2 == 0 else SEA)
+    p.beam((0, 0.2, 12.4), (0, 0.2, 15.0), 0.09, CHROME)
+    p.beam((-1.1, 0.2, 13.8), (1.1, 0.2, 13.8), 0.06, CHROME)
+    for sx in (-1, 1):                                        # columns, slim as a ship's
+        for sy in (-3.9, 3.9):
+            p.cyl(0.16, 4.6, (sx * 3.6, sy, 2.3), CREAM, segs=12)
+            p.cyl(0.24, 0.3, (sx * 3.6, sy, 0.15), SEA, segs=12)
+    return p.build(rough=0.55, metal=0.05)
+
+
+def hull(l, w, o=0.0):
+    """A boat's outline along y: pointed bow at +y, rounded stern at -y."""
+    r = w / 2 + o
+    pts = [(r * math.cos(a), -l / 2 + w / 2 + r * math.sin(a)) for a in (math.pi + math.pi * i / 8 for i in range(9))]
+    for t in (0.25, 0.5, 0.75, 0.92):
+        pts.append((r * (1 - t ** 2.4), l * 0.12 + (l * 0.38 + o) * t))
+    pts.append((0, l / 2 + o))
+    for t in (0.92, 0.75, 0.5, 0.25):
+        pts.append((-r * (1 - t ** 2.4), l * 0.12 + (l * 0.38 + o) * t))
+    return pts
+
+
+def ferry():
+    """The ferry: 17 long (bow at +y), 5 wide, sitting on the waterline."""
+    p = Prop('Ferry')
+    p.prism(hull(17, 5, -0.35), -0.8, 0.1, 0x8a3a2c)
+    p.prism(hull(17, 5), 0.1, 1.5, NAVY)
+    p.prism(hull(17, 5, 0.06), 1.5, 1.75, CREAM)
+    ship_rail(p, hull(17, 5, -0.15), 1.75, h=0.8, step=1.5)
+    def deck_y(l, w, y, d=0.0): return [(b, -a + y) for a, b in capsule(-l / 2, l / 2, w / 2, d)][::1]
+    p.prism(deck_y(9.6, 3.8, -1.4), 1.75, 3.7, CREAM)
+    p.prism(deck_y(9.6, 3.8, -1.4, 0.03), 2.4, 3.1, GLASS)
+    p.prism(deck_y(9.6, 3.8, -1.4, 0.25), 3.7, 3.88, CORAL)
+    p.prism(deck_y(5.4, 3.0, -0.2), 3.88, 5.4, CREAM)
+    p.prism(deck_y(5.4, 3.0, -0.2, 0.03), 4.5, 5.0, GLASS)
+    p.prism(deck_y(5.4, 3.0, -0.2, 0.25), 5.4, 5.56, CREAM_D)
+    p.frustum(0.85, 0.72, 2.2, (0, -1.2, 6.6), CORAL, segs=16)
+    p.frustum(0.75, 0.7, 0.5, (0, -1.2, 7.9), 0x1c2026, segs=16)
+    p.cyl(0.79, 0.16, (0, -1.2, 7.0), CREAM, segs=16)
+    p.beam((0, 1.4, 5.5), (0, 1.0, 8.6), 0.09, CHROME)
+    for i in range(6):
+        for sx in (-1, 1):
+            p.cyl(0.2, 0.06, (sx * 2.5, -5 + i * 1.4, 0.95), CHROME, axis='X', segs=12)
+            p.cyl(0.13, 0.09, (sx * 2.5, -5 + i * 1.4, 0.95), 0xffe2a0, axis='X', segs=12)
+    return p.build(rough=0.5, metal=0.1)
+
+
+def booking_shed():
+    """A building nobody designed: leaning zinc, shards of glass and beams that hold up nothing.
+    11 wide, 10 deep, open towards +x."""
+    p = Prop('BookingShed')
+    Z, Z2, RUST, RED, ICE = 0x8c979e, 0x6d7880, 0x9a5a34, 0xc23a28, 0x7fa6b4
+    p.slab((0.25, 5.6, 5.4), (-5.3, 2.0, 2.3), (0.07, -0.2, 0.08), Z)
+    p.slab((0.25, 5.2, 4.0), (-5.0, -2.7, 1.7), (-0.12, 0.16, -0.1), Z2)
+    p.slab((4.4, 0.22, 4.4), (-3.2, 4.9, 1.9), (0.2, 0.09, -0.07), RUST)
+    p.slab((3.2, 0.2, 2.8), (0.7, 5.1, 1.2), (-0.12, -0.22, 0.1), Z)
+    p.slab((4.8, 0.22, 3.6), (-2.9, -4.9, 1.5), (-0.16, -0.12, 0.08), Z)
+    p.slab((2.6, 0.18, 2.2), (1.2, -5.1, 0.9), (0.14, 0.3, -0.12), RUST)
+    p.slab((5.2, 4.6, 0.18), (-4.0, 2.2, 5.2), (0.2, 0.32, 0.2), Z2)          # roof planes that never meet
+    p.slab((4.6, 4.2, 0.18), (-4.6, -2.6, 4.5), (-0.26, -0.2, -0.3), Z)
+    p.slab((3.4, 2.0, 0.14), (-2.6, 0.2, 6.3), (0.5, -0.3, 0.6), ICE)
+    p.slab((0.12, 2.4, 2.2), (-5.5, -0.4, 4.6), (0.5, 0.1, 0.2), ICE)
+    p.beam((-6.2, -5.4, 0), (-1.2, 4.0, 7.6), 0.2, RED)
+    p.beam((-5.8, 5.6, 0), (-3.2, -4.4, 7.0), 0.2, RED)
+    p.beam((2.4, 5.6, 0), (-3.4, 3.4, 5.8), 0.16, 0x2c3238)
+    p.beam((2.8, -5.6, 0), (-3.0, -3.4, 5.2), 0.16, 0x2c3238)
+    p.beam((-4.8, 0.4, 0), (-4.2, -0.6, 8.4), 0.14, 0x2c3238)
+    for i in range(7):                                                      # a stair to nowhere
+        p.slab((0.9, 0.34, 0.08), (-4.6 + i * 0.1, 4.0 - i * 0.36, 2.3 + i * 0.32), (0, 0.03 * i, 0.1 * i), RUST)
+    return p.build(rough=0.5, metal=0.45)
+
+
+def timetable():
+    """A split-flap board on a stand: 1.6 wide, 1.7 tall."""
+    p = Prop('Timetable')
+    for sx in (-0.6, 0.6):
+        p.box((0.08, 0.4, 0.06), (sx, 0, 0.03), IRON)
+        p.box((0.07, 0.07, 0.9), (sx, 0, 0.45), IRON)
+    p.box((1.6, 0.22, 1.0), (0, 0, 1.2), 0x1f262c, 0.04)
+    for r in range(4):
+        for c in range(9):
+            if c != 5:
+                p.box((0.13, 0.02, 0.17), (-0.64 + c * 0.16, -0.115, 1.54 - r * 0.22), 0xf4d35e if c < 5 else 0xf3ead8, 0.0)
+    return p.build(rough=0.6, metal=0.2)
+
+
+def ticket_machine():
+    p = Prop('TicketMachine')
+    p.box((0.9, 0.7, 1.15), (0, 0, 0.6), CORAL, 0.1)
+    p.box((0.7, 0.1, 0.4), (0, -0.34, 0.85), 0xf3ead8, 0.02)
+    p.box((0.4, 0.14, 0.05), (0, -0.36, 0.45), 0x1f262c)
+    p.box((0.24, 0.26, 0.01), (0, -0.46, 0.44), 0xfff8e8)
+    p.cyl(0.3, 0.24, (0, 0, 1.35), 0xfff8e8, axis='X', segs=16)
+    p.cyl(0.08, 0.4, (0, 0, 1.35), IRON, axis='X', segs=10)
+    p.beam((0.45, 0, 0.7), (0.62, 0, 0.7), 0.06, CHROME)
+    p.beam((0.62, 0, 0.7), (0.62, 0, 1.0), 0.06, CHROME)
+    return p.build(rough=0.45, metal=0.15)
+
+
+def tannoy():
+    p = Prop('Tannoy')
+    p.box((0.6, 0.5, 0.5), (0, 0, 0.25), SEA, 0.06)
+    p.box((0.36, 0.03, 0.2), (0, -0.26, 0.3), 0x1f262c)
+    p.box((0.09, 0.09, 1.2), (0, 0, 1.0), IRON)
+    for sx in (-1, 1):
+        for k in range(5):
+            r = 0.09 + k * 0.055
+            p.cyl(r, 0.09, (sx * (0.14 + k * 0.085), 0, 1.55), CHROME if k < 4 else 0xf4d35e, axis='X', segs=14)
+    return p.build(rough=0.4, metal=0.4)
+
+
+def kettle():
+    p = Prop('KettleStove')
+    p.box((0.9, 0.7, 0.75), (0, 0, 0.375), 0x3a4046, 0.05)
+    p.box((0.5, 0.04, 0.3), (0, -0.35, 0.36), 0x1a1d20)
+    p.box((0.42, 0.05, 0.05), (0, -0.38, 0.6), CHROME)
+    p.cyl(0.26, 0.04, (0, 0, 0.77), 0x1a1d20, segs=16)
+    p.frustum(0.27, 0.2, 0.34, (0, 0, 0.96), CHROME, segs=16)
+    p.dome(0.2, (0, 0, 1.13), CHROME, squash=0.5)
+    p.cyl(0.04, 0.05, (0, 0, 1.25), 0x1a1d20, segs=8)
+    p.beam((0.2, 0, 0.95), (0.42, 0, 1.16), 0.07, CHROME)
+    p.beam((-0.2, 0, 1.1), (-0.12, 0, 1.38), 0.03, 0x1a1d20)
+    p.beam((-0.12, 0, 1.38), (0.14, 0, 1.38), 0.05, 0x1a1d20)
+    return p.build(rough=0.35, metal=0.5)
+
+
+def lamp_board():
+    p = Prop('LampBoard')
+    p.box((1.3, 0.3, 1.5), (0, 0, 0.75), 0x8a6a42, 0.04)
+    for r in range(3):
+        for c in range(4):
+            x = -0.45 + c * 0.3
+            p.box((0.14, 0.05, 0.2), (x, -0.17, 0.4 + r * 0.42), 0xe8e0cc, 0.0)
+            p.box((0.04, 0.12, 0.05), (x, -0.22, 0.43 + r * 0.42 + (0.04 if (r + c) % 2 else -0.04)), 0x1f262c)
+    p.box((1.36, 0.36, 0.06), (0, 0, 1.52), WOOD_D)
+    return p.build(rough=0.75, metal=0.05)
+
+
+def pay_press():
+    p = Prop('PayPress')
+    p.box((1.2, 0.8, 0.7), (0, 0, 0.35), 0x4a5a4a, 0.05)
+    p.cyl(0.24, 1.0, (0, 0.1, 0.92), IRON, axis='X', segs=16)
+    p.cyl(0.15, 1.0, (0, -0.22, 0.82), 0x1f262c, axis='X', segs=14)
+    p.slab((0.7, 0.8, 0.02), (0, -0.55, 0.66), (0.5, 0, 0), 0xfff8e8)
+    p.slab((0.6, 0.5, 0.02), (0.1, -0.85, 0.03), (0, 0, 0.4), 0xfff8e8)
+    p.cyl(0.26, 0.07, (0.64, 0.1, 0.92), CORAL, axis='X', segs=16)
+    return p.build(rough=0.55, metal=0.3)
+
+
+def counter():
+    """A round-ended service counter: 2.4 wide, 0.95 tall."""
+    p = Prop('Counter')
+    def o(d): return capsule(-1.2, 1.2, 0.45, d)
+    p.prism(o(-0.08), 0, 0.14, NAVY)
+    p.prism(o(-0.03), 0.14, 0.87, CREAM)
+    for z, c in ((0.35, SEA), (0.48, CORAL), (0.61, SEA)):
+        p.prism(o(0.0), z, z + 0.05, c)
+    p.prism(o(0.06), 0.87, 0.95, WOOD_D)
+    return p.build(rough=0.5, metal=0.05)
+
+
+def room():
+    """One room of a building, 1 x 1 x 0.95, in near-white so the game can tint each one."""
+    p = Prop('Room')
+    p.box((1.0, 1.0, 0.82), (0, 0, 0.41), 0xffffff)
+    p.box((1.06, 1.06, 0.09), (0, 0, 0.87), 0xe6e6e6)
+    p.box((0.9, 0.9, 0.05), (0, 0, 0.93), 0xb0b0b0)
+    p.box((0.26, 0.04, 0.5), (-0.2, -0.5, 0.25), 0x30343a)
+    p.box((0.3, 0.04, 0.24), (0.22, -0.5, 0.45), 0x3a4a56)
+    for sx in (-1, 1):
+        p.box((0.04, 0.4, 0.22), (sx * 0.5, 0, 0.45), 0x3a4a56)
+    return p.build(rough=0.75, metal=0.0)
+
+
+def buoy():
+    p = Prop('Buoy')
+    p.cyl(0.6, 0.3, (0, 0, 0.05), CORAL, segs=14)
+    p.frustum(0.55, 0.22, 0.9, (0, 0, 0.65), CORAL, segs=8)
+    p.cyl(0.42, 0.12, (0, 0, 0.65), CREAM, segs=8)
+    for a in range(4):
+        x, y = 0.2 * math.cos(a * math.pi / 2), 0.2 * math.sin(a * math.pi / 2)
+        p.beam((x, y, 1.1), (x * 0.8, y * 0.8, 1.7), 0.04, IRON)
+    p.cyl(0.24, 0.05, (0, 0, 1.72), IRON, segs=10)
+    return p.build(rough=0.6, metal=0.1)
+
+
+def mail_boat():
+    """A little unmanned boat for messages: 2.4 long, bow at +y."""
+    p = Prop('MailBoat')
+    p.prism(hull(2.4, 1.0, -0.06), -0.15, 0.05, 0x8a3a2c)
+    p.prism(hull(2.4, 1.0), 0.05, 0.38, CREAM)
+    p.prism(hull(2.4, 1.0, -0.08), 0.38, 0.42, WOOD)
+    p.box((0.5, 0.6, 0.4), (0, -0.35, 0.6), WOOD_D, 0.06)
+    p.box((0.52, 0.12, 0.42), (0, -0.35, 0.6), CORAL)
+    p.beam((0, 0.35, 0.4), (0, 0.35, 1.3), 0.05, IRON)
+    p.box((0.02, 0.4, 0.26), (0, 0.13, 1.16), CORAL)
+    return p.build(rough=0.7, metal=0.05)
+
+
+def notice_frame():
+    """A frame on two legs for a notice 1.9 x 1.25: the notice goes at height 1.55, just in front."""
+    p = Prop('NoticeFrame')
+    for sx in (-0.98, 0.98):
+        p.cyl(0.06, 2.3, (sx, 0, 1.15), CHROME, segs=10)
+        p.cyl(0.14, 0.06, (sx, 0, 0.03), NAVY, segs=12)
+        p.dome(0.08, (sx, 0, 2.3), CORAL, segs=10, rings=6)
+    p.box((1.96, 0.08, 1.32), (0, 0, 1.55), NAVY, 0.02)
+    return p.build(rough=0.4, metal=0.3)
+
+
+def quay_lamp():
+    p = Prop('QuayLamp')
+    p.cyl(0.22, 0.2, (0, 0, 0.1), NAVY, segs=14)
+    p.cyl(0.07, 3.3, (0, 0, 1.75), CREAM, segs=10)
+    for z in (0.5, 0.62, 0.74):
+        p.cyl(0.1, 0.05, (0, 0, z), CORAL, segs=12)
+    p.cyl(0.42, 0.06, (0, 0, 3.72), SEA, segs=18)
+    p.dome(0.26, (0, 0, 3.4), 0xfff0c8, squash=1.1)
+    return p.build(rough=0.45, metal=0.1)
+
+
+def bollard():
+    p = Prop('Bollard')
+    p.cyl(0.24, 0.5, (0, 0, 0.25), NAVY, segs=14)
+    p.cyl(0.33, 0.14, (0, 0, 0.56), NAVY, segs=14)
+    p.cyl(0.25, 0.06, (0, 0, 0.4), CREAM, segs=14)
+    return p.build(rough=0.5, metal=0.4)
+
+
+def quay_seat():
+    """A long bench with round ends: 3.0 wide, 0.8 deep."""
+    p = Prop('QuaySeat')
+    p.prism(capsule(-1.5, 1.5, 0.4), 0.38, 0.5, WOOD)
+    p.prism(capsule(-1.3, 1.3, 0.25), 0, 0.38, CREAM)
+    p.prism(capsule(-1.3, 1.3, 0.25, 0.02), 0.16, 0.22, SEA)
+    return p.build(rough=0.7, metal=0.05)
+
+
+def near_isle():
+    """The first island: a rock, a jetty, a lighthouse and one round office."""
+    p = Prop('NearIsle')
+    p.frustum(13, 9.5, 2.4, (0, 4, 0.0), 0x5a6458, segs=11)
+    p.frustum(9.5, 5, 1.2, (1, 5, 1.8), 0x66745c, segs=9, spin=0.4)
+    p.box((2.4, 8, 0.4), (-5, -9, 0.5), WOOD, 0.05)
+    p.frustum(1.7, 1.1, 9, (4, 5, 6.6), CREAM, segs=16)
+    for z in (4.6, 7.6):
+        p.frustum(1.62 - (z - 2) * 0.066, 1.55 - (z - 2) * 0.066, 1.1, (4, 5, z), CORAL, segs=16)
+    p.cyl(1.5, 0.2, (4, 5, 11.1), NAVY, segs=16)
+    p.cyl(0.8, 1.3, (4, 5, 11.8), 0xfff0c0, segs=12)
+    p.dome(1.1, (4, 5, 12.4), CORAL)
+    p.cyl(2.6, 2.6, (-3, 4.5, 3.2), CREAM, segs=18)
+    p.cyl(2.66, 0.7, (-3, 4.5, 3.4), GLASS, segs=18)
+    p.cyl(2.9, 0.25, (-3, 4.5, 4.6), SEA, segs=18)
+    return p.build(rough=0.8, metal=0.0)
+
+
+def far_isles():
+    """The branch offices on the horizon: one island for each style still to come (Chapters 10 to 18)."""
+    p = Prop('FarIsles')
+    ROCK, W1, W2, W3 = 0x5d6c74, 0xc9c0ac, 0xa8917a, 0x8d9aa4
+    def isle(i, r=9):
+        a = math.radians(-64 + i * 16)
+        d = 135 + (i % 3) * 14
+        x, y = d * math.sin(a), d * math.cos(a)
+        p.frustum(r * 1.25, r, 3.4, (x, y, 0.2), ROCK, segs=10, spin=i)
+        return x, y, 1.9
+    x, y, z = isle(0)                                    # 10 layered: a palazzo in three storeys
+    for k in range(3):
+        p.box((9 - k * 0.5, 6, 2.6), (x, y, z + 1.4 + k * 3), W1 if k % 2 else W2)
+        p.box((10 - k * 0.5, 7, 0.4), (x, y, z + 2.9 + k * 3), W1)
+    x, y, z = isle(1)                                    # 11 modular monolith: a terrace behind one front
+    p.box((14, 4, 5), (x, y, z + 2.5), W2)
+    p.box((14.4, 4.4, 0.5), (x, y, z + 5.2), W1)
+    for k in range(5):
+        p.box((0.4, 4.6, 7), (x - 7 + k * 3.5, y, z + 3.5), W1)
+    x, y, z = isle(2)                                    # 12 pipeline: an aqueduct
+    for k in range(6):
+        p.box((0.9, 1.6, 6), (x - 9 + k * 3.6, y, z + 2), W2)
+    p.box((20, 1.8, 1.2), (x, y, z + 5.5), W1)
+    x, y, z = isle(3)                                    # 13 microkernel: capsules on a core
+    p.box((2.4, 2.4, 16), (x, y, z + 8), W3)
+    for k in range(9):
+        s = (-1, 1)[k % 2]
+        p.box((2.6, 2.6, 2.0), (x + s * 2.4, y - (k % 3), z + 2.4 + k * 1.4), W1)
+    x, y, z = isle(4)                                    # 14 service-based: gabled halls round a square
+    for k in range(4):
+        cx = x - 6 + k * 4
+        p.box((3.2, 5, 5), (cx, y, z + 2.5), 0x9a5f48)
+        for s in range(3):
+            p.box((3.2 - s, 5, 1.0), (cx, y, z + 5.5 + s), 0x9a5f48)
+    x, y, z = isle(5)                                    # 15 event-driven: bell towers
+    for dx, h in ((-5, 11), (0, 15), (5, 9)):
+        p.box((2.4, 2.4, h), (x + dx, y, z + h / 2), W1)
+        p.frustum(2.0, 0.1, 2.6, (x + dx, y, z + h + 1.3), 0x9a5f48, segs=4, spin=math.pi / 4)
+    x, y, z = isle(6)                                    # 16 space-based: fins and saucers
+    for dx, h in ((-4.5, 5), (0, 9), (4.5, 6)):
+        p.cyl(0.4, h, (x + dx, y, z + h / 2), W1, segs=8)
+        p.frustum(3.0, 1.0, 1.0, (x + dx, y, z + h), 0x5fb0b0, segs=14)
+    p.slab((0.4, 3, 12), (x + 1, y, z + 6), (0.0, 0.35, 0), CORAL)
+    x, y, z = isle(7)                                    # 17 orchestration-driven: one palace, part fallen
+    p.box((12, 5, 5), (x, y, z + 2.5), W1)
+    p.dome(3.2, (x, y, z + 5), 0x6f9a8a, squash=1.3)
+    p.box((3, 4, 8), (x - 6, y, z + 4), W1)
+    p.slab((3, 4, 4), (x + 7, y, z + 1.6), (0.1, 0.5, 0.2), W2)
+    x, y, z = isle(8)                                    # 18 microservices: steel pavilions, pipes outside
+    for k in range(7):
+        cx, cy, h = x - 6 + (k % 4) * 4, y + (k // 4) * 4, 4 + (k * 5) % 7
+        p.box((2.4, 2.4, h), (cx, cy, z + h / 2), W3)
+        p.cyl(0.3, h + 1.5, (cx + 1.5, cy - 1.0, z + h / 2 + 0.7), CHROME, segs=8)
+        p.beam((cx, cy - 1.3, z + h * 0.7), (cx + 4, cy - 1.3, z + h * 0.5), 0.35, CHROME)
+    return p.build(rough=0.9, metal=0.0)
+
+
+def export(objs, filename):
+    bpy.ops.object.select_all(action='DESELECT')
     for i, o in enumerate(objs):
-        o.location.x = i * 6   # spread out in the file; the game re-centres each one
+        o.location.x = i * 6   # spread out in the file; the game only uses each one's shape
+        o.select_set(True)
     os.makedirs(OUT, exist_ok=True)
-    path = os.path.abspath(os.path.join(OUT, 'props.glb'))
-    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, export_texcoords=False,
+    path = os.path.abspath(os.path.join(OUT, filename))
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, export_texcoords=False, use_selection=True,
                               export_vertex_color='ACTIVE', export_normals=True)
     print('wrote', path, os.path.getsize(path), 'bytes')
+
+
+if __name__ == '__main__':
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    # Which packs to build: both, or only the ones named on the command line (props, act2).
+    only = sys.argv[1:] or ['props', 'act2']
+    if 'props' in only:   # the hub and Act 1
+        export([rack(), door_frame(), platform(), crate(), plank(), deck(), rail(), gate(), partition(),
+                tower(), dome_hut(), stair(), telescope(), tablet(), weight(), scale_stand(), scale_beam(), scale_pan(),
+                lever(), draft_table(), workbench(), fix_board(), stall(), lantern(), parapet(),
+                *[market_stall(k) for k in KINDS], arch(), plinth(), *[block(k) for k in KINDS], cart(),
+                post(), booth(), lectern(), council_table(),
+                desk(), terminal(), cabinet(), conveyor(), check_arch(), fork(), diorama(),
+                chair(), plant(), plant(fresh=True), cooler(), screen(), switchbox(), records(), drawer(), trolley(), corkboard(), archive_box(),
+                trestle(), worker('coat'), worker('body'), film_camera(), pallet(), timber_rack(), pendant()], 'props.glb')
+    if 'act2' in only:    # the offshore branches, only downloaded when you go there
+        export([terminal_wing(), terminal_bridge(), ferry(), booking_shed(), timetable(), ticket_machine(), tannoy(), kettle(), lamp_board(), pay_press(),
+                counter(), room(), buoy(), mail_boat(), notice_frame(), quay_lamp(), bollard(), quay_seat(), near_isle(), far_isles()], 'act2.glb')
