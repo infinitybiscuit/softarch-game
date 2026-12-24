@@ -3,6 +3,7 @@
 //   flutter()    a pitch wobble in the music, when a fluorescent tube catches
 //   sting()      a short synth arpeggio when a keystone appears
 //   chime()      a two-note lift chime when you change world
+//   horn()       a ship's horn, some way off
 // Browsers only allow sound after a tap or click, so unlock() is called from Play,
 // and again on any later tap in case the phone paused the sound (a call, or
 // switching apps). On iPhone the game asks to be treated as playback, so the
@@ -88,6 +89,14 @@ const MOODS = {
   workshopDone: { bpm: 96, bright: 2200, drums: 0.8, mel: 0.18, arp: [1, 3], wob: 2,
     chords: [[55, 59, 62, 67], [54, 57, 62, 66], [52, 55, 59, 64], [55, 60, 64, 67]], bass: [43, 42, 40, 36],
     line: [0, 12, 7, 12, 0, 12, 7, 12] },
+  // The Ferry Terminal: slow and wide, a long swell under it, and not much you can see.
+  terminal: { bpm: 80, bright: 900, drums: 0.45, mel: 0.12, arp: [2], wob: 9,
+    chords: [[50, 57, 60, 65], [48, 55, 60, 64], [46, 53, 58, 62], [48, 55, 58, 62]], bass: [38, 36, 34, 36],
+    line: [0, 0, 0, 7, 0, 0, 12, 7] },
+  // The fog has lifted: the same chords, opened out, and under way.
+  terminalClear: { bpm: 104, bright: 2300, drums: 0.85, mel: 0.18, arp: [0, 1, 2, 3], wob: 2,
+    chords: [[53, 57, 60, 64], [48, 55, 60, 64], [50, 57, 62, 65], [46, 53, 58, 62]], bass: [41, 36, 38, 34],
+    line: [0, 12, 7, 12, 0, 12, 7, 14] },
 };
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 
@@ -290,4 +299,13 @@ export function chime() {
   const t = ac.currentTime + 0.02;
   note(880, t, 0.9, { type: 'sine', vol: 0.09, cutoff: 3000 });
   note(659.3, t + 0.28, 1.2, { type: 'sine', vol: 0.09, cutoff: 3000 });
+}
+
+export function horn() {
+  if (!ac || muted) return;
+  const t = ac.currentTime + 0.02;
+  // Low enough to sound like a ship, with enough up top for a phone's speaker.
+  note(110, t, 2.6, { type: 'sawtooth', vol: 0.07, cutoff: 1100 });
+  note(165, t, 2.6, { type: 'sawtooth', vol: 0.05, cutoff: 1100 });
+  note(221, t, 2.4, { type: 'triangle', vol: 0.05, cutoff: 1400 });
 }

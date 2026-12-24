@@ -185,4 +185,29 @@ export const LESSONS = {
     code: '// Too small: four components to lend one ladder.\nformOpener.open();\nstockChecker.check(ladder);\ndateWriter.write(saturday);\nformCloser.close();\n\n// About right: one component, one clear job.\nloans.lend(ladder, { until: saturday });',
     codeNote: 'The steps still happen, but inside Loans. Nobody else needs to know there are four of them.',
   },
+
+  mudball: {
+    name: 'The Big Ball of Mud',
+    chapter: 'Chapter 9 · Foundations',
+    body: 'Some systems have no style at all. Code calls whatever it likes, everything can reach the database, and nobody can say where one part ends and the next begins. That is a big ball of mud. Nobody chooses it. It grows, one quick fix at a time, when nobody is looking after the structure. It can be cheap and quick to start with. Later, any change can break something that has nothing to do with it, so people stop daring to make changes. You can\'t patch your way out, because each patch adds another connection. What works is giving one piece at a time a clear edge, checking it, and then moving the next.',
+    twin: 'The server that began as a file share. Then someone added the print queue, a licence manager, three scheduled tasks and a database for a project that ended. Nobody knows what depends on it, so nobody will reboot it.',
+    code: '// Everything reaches into everything.\nfunction setSailing(time) {\n  board.rows[3].text = time;\n  kettle.timer = time - 20;        // tea before sailing\n  lamps.circuit2 = kettle.isOn;    // shared fuse\n  payroll.shiftStart = board.rows[3].text;\n}\n\n// One clear edge. The kettle is no longer involved.\ntimetable.setSailing("harbour", "09:15");',
+    codeNote: 'Every line in the first one made sense to somebody on the day they wrote it.',
+  },
+  distributed: {
+    name: 'Monolithic and Distributed Styles',
+    chapter: 'Chapter 9 · Foundations',
+    body: 'Architecture styles fall into two families. A monolithic style is deployed as one unit: all the parts run together and call each other directly. A distributed style is several units, deployed separately, that talk over a network. One unit is simpler, cheaper and faster on the inside, and its data is easy to keep consistent. But it scales as a whole, is released as a whole, and usually falls over as a whole. Several units can grow, change and fail one at a time. You pay for that with slower calls, lost messages, harder debugging and more to run. Neither is the modern one or the old one. Choose the distributed kind when some parts truly need different characteristics from the rest.',
+    twin: 'One well-kept server, or a dozen across three sites. The dozen can survive losing a site. They also bring you replication lag, firewall rules, certificates and a monitoring bill, and you\'d want a good reason before signing up to all that for a parish newsletter.',
+    code: '// Monolithic: a call to the next room.\nconst fee = fees.forLoan(loan);\n\n// Distributed: the same question, over water.\nconst reply = await fetch("https://fees.example/loan/42", {\n  signal: AbortSignal.timeout(2000),   // it may never come\n});\nif (!reply.ok) return feeUnknown(loan); // and then what?\nconst fee = await reply.json();',
+    codeNote: 'The answer is the same. The second one needed a decision about what to do when there isn\'t one.',
+  },
+  fallacies: {
+    name: 'The Fallacies of Distributed Computing',
+    chapter: 'Chapter 9 · Foundations',
+    body: 'People who build software across a network keep assuming the same eight things, and all eight are false: the network is reliable, latency is zero, bandwidth is infinite, the network is secure, the topology never changes, there is only one administrator, transport cost is zero, and the network is homogeneous. You have met every one of them in person. Many developers haven\'t, because in the code a call across the network can look just like a call to the next function. The book\'s second edition adds three more: versioning is easy, compensating updates always work (an undo can fail too), and observability is optional. Every distributed style pays these costs. A monolith mostly doesn\'t.',
+    twin: 'This one is yours already. It\'s every post-incident review you\'ve sat through that began "but it worked on my laptop", where the laptop had no firewall, no WAN link and no second site.',
+    code: '// It looks harmless.\nfor (const tool of basket) {\n  await stock.check(tool);     // 12 tools, 12 crossings\n}\n\n// The same work by someone who has met a network.\nconst stockLevels = await retry(2, () =>\n  stock.checkAll(basket, {     // one crossing\n    fields: ["id", "inStock"], // only what we need\n    timeout: 800,              // ms\n    auth: serviceToken,\n  }));',
+    codeNote: 'At 40 ms a crossing, the loop costs half a second before anything else happens.',
+  },
 };
