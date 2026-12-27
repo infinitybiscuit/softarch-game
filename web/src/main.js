@@ -21,6 +21,13 @@ import * as workshop from './worlds/workshop.js';
 import * as terminal from './worlds/terminal.js';
 
 const WORLDS = { hub, observatory, caverns, bazaar, backrooms, measures, departments, workshop, terminal };
+// The level select's list, in book order. Add each new world here. Every level can be
+// played on its own: none of them needs a keystone from an earlier one.
+const LEVELS = [
+  ['hub', 1, 'The Old Data Centre'], ['observatory', 2, 'The Observatory'], ['caverns', 3, 'Cable Caverns'],
+  ['bazaar', 4, 'The -ilities Bazaar'], ['backrooms', 5, 'The Back Rooms'], ['measures', 6, 'The Measures Floor'],
+  ['departments', 7, 'The Departments'], ['workshop', 8, 'The Workshop'], ['terminal', 9, 'The Ferry Terminal'],
+];
 const SAVE_KEY = 'softarch-keystone-v1';
 
 // ── Saved progress ──
@@ -271,7 +278,7 @@ function frame() {
 }
 
 // ── Title screen ──
-document.getElementById('btn-play').onclick = () => {
+function play() {
   document.getElementById('title').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   playing = true;
@@ -280,7 +287,26 @@ document.getElementById('btn-play').onclick = () => {
   audio.chime();   // so you know straight away that sound is on
   document.body.classList.remove('on-title');
   if (!state.flags.metGilly) world.greet?.();
-};
+}
+document.getElementById('btn-play').onclick = play;
+
+// ── Level select ──
+async function levels() {
+  // Not while someone is talking, or while a level has borrowed the camera to show something.
+  if (ui.isBusy() || view3.on || document.body.classList.contains('filming')) return;
+  const id = await ui.pickLevel(LEVELS.map(([w, n, name]) => {
+    const keys = Object.keys(LESSONS).filter((k) => LESSONS[k].chapter.startsWith(`Chapter ${n} `));
+    return { id: w, chapter: w === 'hub' ? 'Prologue · Chapter 1' : `Chapter ${n}`, name, got: keys.filter((k) => state.keystones.has(k)).length, of: keys.length };
+  }), worldName);
+  if (!id) return;
+  audio.unlock();   // iPhones only allow sound to start during the tap itself
+  while (!world || preparing) await new Promise((r) => setTimeout(r, 50));   // let the level behind finish loading first
+  if (id !== worldName) goto(id);
+  if (!playing) play();
+  else if (id === 'hub' && !state.flags.metGilly) world.greet?.();
+}
+document.getElementById('btn-levels').onclick = levels;
+document.getElementById('where').onclick = levels;
 document.getElementById('btn-reset').onclick = () => {
   try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
   location.reload();

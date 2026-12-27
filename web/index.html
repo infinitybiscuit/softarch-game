@@ -7,7 +7,7 @@
   <meta name="claude:search" content="A 3D exploration game that teaches software architecture to infrastructure people, following Fundamentals of Software Architecture. Run and jump around an old data centre hub and the Cable Caverns, where platforms wired together sway when you land on them. Splice and socket cables at a patch panel, sort crates into cohesive rooms and fix lockstep lifts to earn keystones. Glowing cables, dark cave and server-hall atmosphere.">
   <meta name="theme-color" content="#0b1016">
   <link rel="icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css?v=17">
+  <link rel="stylesheet" href="style.css?v=18">
   <script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/", "three/webgpu": "./vendor/three.webgpu.js", "three/tsl": "./vendor/three.tsl.js" } }</script>
 </head>
 <body class="on-title">
@@ -24,7 +24,7 @@
     <div class="hud-row" id="hud-blast-row">Blast radius <b id="hud-blast">–</b></div>
     <div class="hud-row lens-ind" id="hud-lens">Lens off (Q)</div>
   </div>
-  <div id="where" class="hidden"></div>
+  <button id="where" class="hidden" aria-label="Choose a level"></button>
   <div id="rec">Training film · take 9</div>
   <div id="prompt" class="hidden"></div>
   <div id="toasts"></div>
@@ -47,12 +47,22 @@
     </div>
   </div>
 
+  <!-- Level select: from the title screen, or by tapping the level name during play -->
+  <div id="levels" class="hidden" role="dialog" aria-modal="true" aria-labelledby="levels-title">
+    <div class="levels-inner">
+      <div class="levels-head"><h2 id="levels-title">Levels</h2><button id="levels-close" class="btn small">Close</button></div>
+      <p>Go to any level, in any order. Your keystones are kept.</p>
+      <div id="levels-list"></div>
+    </div>
+  </div>
+
   <div id="title" class="screen">
     <div class="title-inner">
       <p class="eyebrow">Act 2 preview · Prologue to Chapter 9</p>
       <h1>Keystone</h1>
       <p class="tag">You've inherited an old data centre and the creaking software it runs. The work is important. Learn to think like a software architect, one keystone at a time.</p>
       <button id="btn-play" class="btn">Play</button>
+      <button id="btn-levels" class="btn small">Levels</button>
       <button id="btn-reset" class="btn small">Start over</button>
       <button id="btn-sound" class="btn small">Sound on</button>
       <div class="controls touch-only">
@@ -81,7 +91,7 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=27"></script>
+  <script type="module" src="src/main.js?v=28"></script>
   <script>
     // If the game code fails to load, say so on the title screen instead of doing nothing.
     function bootFail(msg) {
