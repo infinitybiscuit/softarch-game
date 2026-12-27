@@ -6,7 +6,7 @@ import * as ui from './ui.js';
 import { Player } from './player.js';
 import { LESSONS } from './lessons.js';
 import { keystoneMesh } from './build.js';
-import { LOW, quality } from './look.js';
+import { LOW, quality, texturesReady } from './look.js';
 import { createRenderer, frameStats } from './renderer.js';
 import * as perf from './perf.js';
 import * as audio from './audio.js';
@@ -46,6 +46,7 @@ const view = await createRenderer();
 const renderer = view.renderer;
 // Pixel density adapts to the phone: start sharp, get softer if frames run slow.
 const MAX_PR = Math.min(devicePixelRatio, LOW ? 1 : 2);
+const HOLD = new URLSearchParams(location.search).get('fx') === 'high';   // ?fx=high never drops quality (for screenshots)
 let pixelRatio = MAX_PR;
 let perfT = 0, perfN = 0, calm = 0, warm = 1;   // see adapt() below
 renderer.setPixelRatio(pixelRatio);
@@ -111,8 +112,8 @@ function prepare() {
   preparing = true;
   fade.classList.add('on');
   const done = () => { preparing = false; fade.classList.remove('on'); };
-  Promise.resolve(renderer.compileAsync?.(scene, camera)).catch(() => {}).then(done);
-  setTimeout(done, 4000);   // never hold the game for long, even if compiling stalls
+  texturesReady().then(() => renderer.compileAsync?.(scene, camera)).catch(() => {}).then(done);
+  setTimeout(done, 6000);   // never hold the game for long, even if compiling stalls
 }
 
 // Put a keystone in the world for the player to walk into.
@@ -159,6 +160,7 @@ let camDist = 8;
 // Adaptive resolution, a bit like autoscaling: watch the average frame time
 // and step the pixel density down when it's slow, back up when it's easy.
 function adapt(raw) {
+  if (HOLD) return;
   if (raw > 0.5) return;            // back from a hidden tab: not a real frame
   perfT += raw; perfN++;
   if (perfT < 2) return;
@@ -289,6 +291,7 @@ const showSound = () => { soundBtn.textContent = `Sound ${state.flags.mute ? 'of
 soundBtn.onclick = () => { state.flags.mute = !state.flags.mute; save(); showSound(); if (!state.flags.mute) { audio.unlock(); audio.chime(); } };
 showSound();
 
+await texturesReady();   // floors and skies are painted from these when a world is built
 goto(state.flags.lastWorld && WORLDS[state.flags.lastWorld] ? state.flags.lastWorld : 'hub');
 requestAnimationFrame(frame);
 

@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { box, boxGeo, mat, glow } from '../build.js';
 import { actor } from '../characters.js';
-import { atmosphere, dust, halo, halos, floor, LOW } from '../look.js';
+import { atmosphere, dust, halo, halos, floor, tex, LOW } from '../look.js';
 import { flutter, horn } from '../audio.js';
 import { dress, prop } from '../props.js';
 
@@ -164,21 +164,23 @@ export function build(ctx) {
 
   // ── Atmosphere: thick fog before dawn, then a clear morning ──
   atmosphere(ctx, group, done ? {
-    sky: [0x4f86b4, 0xf0d2b0, 0x3c6070],
+    sky: [0x3f74a8, 0xe6cdb0, 0x3c6070],
+    clouds: 0.85,
     fog: [70, 290],
-    hemi: [0xeaf4ff, 0x6a6458, 1.2],
-    sun: { color: 0xffe2b4, intensity: 2.6, pos: [26, 24, 18], shadow: 34 },
+    hemi: [0xcfe2f4, 0x6a6458, 0.55],
+    sun: { color: 0xffdcaa, intensity: 3.4, pos: [26, 24, 18], shadow: 34 },
     rim: { color: 0xffc890, intensity: 0.7, pos: [14, 10, -30] },
     lamps: [{ color: 0xffe0b0, pos: [20, 8, -20], w: 16, h: 5 }],
-    envIntensity: 0.6,
+    envIntensity: 0.75,
   } : {
-    sky: [0x3a4a54, 0x64767c, 0x26333a],
-    fog: [15, 62],
-    hemi: [0xd6e6ea, 0x3c4444, 1.15],
-    sun: { color: 0xe8ecdc, intensity: 1.3, pos: [16, 30, 14], shadow: 34 },
-    rim: { color: 0x9cc4cc, intensity: 0.6, pos: [-14, 10, -30] },
+    sky: [0x46545c, 0x7d8a8c, 0x2c383d],
+    clouds: 0.8,
+    fog: [12, 74],
+    hemi: [0xc4d4da, 0x4a4c48, 0.5],
+    sun: { color: 0xe4e8e0, intensity: 1.1, pos: [16, 30, 14], shadow: 34, soft: 5, glow: 0.25 },
+    rim: { color: 0xb4bcbc, intensity: 0.35, pos: [-14, 10, -30] },
     lamps: [{ color: 0xffe6b8, pos: [0, 5, 14], w: 12, h: 3 }],
-    envIntensity: 0.45,
+    envIntensity: 0.9,
   });
   const drift = dust(group, { count: done ? 40 : 150, box: [54, 5, 64], centre: [0, 2, -4], color: done ? 0xffe8c8 : 0xdce8ea, size: done ? 0.06 : 0.16 });
 
@@ -211,7 +213,10 @@ export function build(ctx) {
   });
   ripples.wrapS = ripples.wrapT = THREE.RepeatWrapping;
   ripples.repeat.set(70, 70);
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(560, 560).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: ripples, color: done ? 0x3f7f92 : 0x3a5158, roughness: 0.6, metalness: 0.05 }));
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(560, 560).rotateX(-Math.PI / 2), LOW
+    ? new THREE.MeshStandardMaterial({ map: ripples, color: done ? 0x3f7f92 : 0x3a5158, roughness: 0.6, metalness: 0.05 })
+    : new THREE.MeshStandardMaterial({ normalMap: tex('ripples_n', { size: 7 }), normalScale: new THREE.Vector2(0.55, 0.55), color: done ? 0x16404c : 0x1b2a2e, roughness: 0.13, metalness: 0.0 }));
+  if (!LOW) { const uv = sea.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 560, uv.getY(i) * 560); }
   sea.position.y = SEA_Y;
   sea.receiveShadow = true;
   group.add(sea);
@@ -232,12 +237,40 @@ export function build(ctx) {
   }
 
   // ── The terminal itself ──
+  // What you can make out through the long windows: a lit hall, pendant lamps, a
+  // back wall with posters, and the tops of people and benches.
+  const inside = canvasTex(1024, 160, (g) => {
+    const wall = g.createLinearGradient(0, 0, 0, 160);
+    for (const [k, c] of [[0, '#6b4a26'], [0.10, '#c08a48'], [0.45, '#f0c17a'], [0.78, '#a87840'], [1, '#3c2817']]) wall.addColorStop(k, c);
+    g.fillStyle = wall; g.fillRect(0, 0, 1024, 160);
+    let s = 11;
+    const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    for (let i = 0; i < 9; i++) {
+      const x = 30 + i * 116 + r() * 30;
+      g.fillStyle = ['#7a3a2a', '#2f5a5c', '#d9c8a0'][i % 3]; g.globalAlpha = 0.55;
+      if (i % 2) g.fillRect(x, 52, 34, 46); else { g.fillStyle = '#4a3018'; g.fillRect(x, 44, 46, 116); }
+      g.globalAlpha = 1;
+    }
+    g.filter = 'blur(2px)';
+    for (let i = 0; i < 26; i++) {   // people waiting, and seat backs
+      const x = r() * 1024, h = 40 + r() * 34, w = 13 + r() * 7;
+      g.fillStyle = `rgba(${40 + r() * 40},${26 + r() * 26},${18 + r() * 20},0.85)`;
+      if (r() < 0.55) { g.beginPath(); g.arc(x, 160 - h, w * 0.36, 0, 7); g.fill(); g.beginPath(); g.roundRect(x - w / 2, 160 - h + w * 0.4, w, h, w * 0.4); g.fill(); } else g.fillRect(x, 134, 40, 26);
+    }
+    for (let i = 0; i < 12; i++) {
+      const x = 44 + i * 86, l = g.createRadialGradient(x, 26, 0, x, 26, 46);
+      l.addColorStop(0, 'rgba(255,246,214,1)'); l.addColorStop(0.16, 'rgba(255,226,160,0.8)'); l.addColorStop(1, 'rgba(255,200,120,0)');
+      g.fillStyle = l; g.fillRect(x - 46, 0, 92, 72);
+    }
+  });
+  inside.wrapS = THREE.RepeatWrapping;
+  const warm = LOW ? new THREE.MeshBasicMaterial({ color: done ? 0xfff0cc : 0xffcf8a })
+    : new THREE.MeshStandardMaterial({ color: 0x0c1114, roughness: 0.06, metalness: 0, emissive: 0xffffff, emissiveMap: inside, emissiveIntensity: done ? 0.42 : 1.15 });   // glass in front of a lit room
   for (const s of [-1, 1]) {
     place('TerminalWing', s * 10.5, 0, -3, s < 0 ? 0 : Math.PI);
     block(s * 8.6, -3, 9.2, 8, 4.6);
     block(s * 14.7, -3, 3.0, 6, 4.6);
     // Lights on inside, behind the long ribbon of windows.
-    const warm = new THREE.MeshBasicMaterial({ color: done ? 0xfff0cc : 0xffcf8a });
     const lit = new THREE.Group();
     const strip = new THREE.Mesh(new THREE.BoxGeometry(9, 1.36, 7.86), warm);
     strip.position.set(2, 2.22, 0);
@@ -300,7 +333,14 @@ export function build(ctx) {
   group.add(halos(lampSpots.flatMap(([x, , z]) => [x, 3.45, z]), lampSpots.flatMap(() => (done ? [0.25, 0.2, 0.12] : [0.9, 0.7, 0.42])), done ? 1.2 : 3.6));
   const pools = new THREE.InstancedMesh(new THREE.CircleGeometry(2.6, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffdca0, transparent: true, opacity: done ? 0 : 0.07, depthWrite: false }), lampSpots.length);
   lampSpots.forEach(([x, , z], i) => pools.setMatrixAt(i, m4.makeTranslation(x, 0.02, z)));
-  if (!done) group.add(pools);
+  if (!done && LOW) group.add(pools);
+  // Real light from the lamps nearest the action, so wet stone shines under them. They're
+  // here from the start and never change in number, so no shader is rebuilt mid-game.
+  if (!done && !LOW) for (const [x, , z] of [0, 1, 2, 3, 6].map((i) => lampSpots[i])) {
+    const l = new THREE.PointLight(0xffc070, 34, 13, 2);
+    l.position.set(x, 3.25, z);
+    group.add(l);
+  }
   const seats = [[-6, 0, 21.5, 0], [6, 0, 21.5, 0], [-9.5, 0, 24.6, Math.PI], [9.5, 0, 24.6, Math.PI]];
   many('QuaySeat', seats, new THREE.BoxGeometry(3, 0.5, 0.8).translate(0, 0.25, 0), 0xc9a878);
   for (const [x, , z] of seats) block(x, z, 3, 0.8, 0.5);
@@ -780,6 +820,7 @@ export function build(ctx) {
     g.fillStyle = '#22344a'; g.textAlign = 'center'; g.font = '700 34px Helvetica, Arial, sans-serif'; g.fillText('PIER CLOSED', 256, 196);
     g.font = '20px Georgia, serif'; g.fillText('Fog. Also, Clive has the key.', 256, 232); g.fillText('He is looking for it.', 256, 258);
   }) });
+  shutter.mesh.material.map.channel = 1;   // drawn to fit the whole shutter
   const setShutter = () => { shutter.solid = shutterK < 0.5; shutter.mesh.visible = shutterK < 0.98; shutter.mesh.position.y = 2.3 + shutterK * 4.4; shutter.mesh.scale.y = Math.max(0.02, 1 - shutterK); };
   setShutter();
   interactables.push({ pos: V(0, 0, -5.4), radius: 1.8, get enabled() { return shutterK < 0.5; }, actions: { KeyE: { label: 'The pier shutter', btn: 'Look', fn: act(() => ui.dialog('The pier shutter', ['"PIER CLOSED. Fog. Also, Clive has the key. He is looking for it."', has('mudball') ? 'Clive is over on the right, with the models.' : 'Somebody has written underneath: "See Tully first. In the shed."'])) } } });
@@ -887,7 +928,7 @@ export function build(ctx) {
   mail.position.copy(BOAT0);
   const stranger = model('MailBoat', 1, 0.5, 2.4, 0x30343a);
   stranger.visible = false;
-  act2('MailBoat').then((p) => { if (p) { stranger.material = p.material.clone(); stranger.material.color.set(0x55505c); } });   // not one of ours
+  act2('MailBoat').then((p) => { if (p) { stranger.material = [p.material].flat().map((m) => { const c = m.clone(); c.color.set(0x55505c); return c; }); if (stranger.material.length === 1) stranger.material = stranger.material[0]; } });   // not one of ours
   let boat = null;
   const nextSnag = () => PROMISES.findIndex((_, i) => !f.tFit.includes(i));
   function sail(to) {   // to: which buoy stops it, or -1 to go all the way
@@ -991,8 +1032,8 @@ export function build(ctx) {
     group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 45 }, (_, i) => V(-17 + i / 44 * 34, 6.6 - Math.abs(Math.sin(i / 44 * Math.PI * 4)) * 0.7, 1.7))), 88, 0.02, 4), mat(0xf3ead8)));
   }
 
-  floor(quay, solids, { base: '#a3a69f', gap: '#7f837d', hi: 'rgba(255,255,255,0.08)', vent: false, tile: 6, metalness: 0.03, roughness: 0.85 });
-  floor(pier, solids, { base: '#8f7a5e', gap: '#5a4a38', hi: 'rgba(255,240,210,0.06)', vent: false, tile: 3.2, metalness: 0.02, roughness: 0.9 });
+  floor(quay, solids, { base: '#a3a69f', gap: '#7f837d', hi: 'rgba(255,255,255,0.08)', vent: false, tile: LOW ? 6 : 4.6, metalness: 0.03, roughness: 0.85, surface: 'paving' });
+  floor(pier, solids, { base: '#8f7a5e', gap: '#5a4a38', hi: 'rgba(255,240,210,0.06)', vent: false, tile: LOW ? 3.2 : 1.9, metalness: 0.02, roughness: 0.9, surface: 'planks', turn: Math.PI / 2 });
 
   function setLens(on) {
     for (const l of lensLabels) l.show = on;
@@ -1007,7 +1048,7 @@ export function build(ctx) {
   let nextHorn = 25;
   function update(dt, t) {
     drift(t);
-    ripples.offset.set(t * 0.006, t * 0.01);
+    (sea.material.normalMap || ripples).offset.set(t * 0.012, t * 0.02);
     if (t > nextHorn) { nextHorn = t + 70 + Math.random() * 60; if (!done && !LOW) horn(); }
     if (ferry) { ferry.position.y = SEA_Y + Math.sin(t * 0.7) * 0.07; ferry.rotation.z = Math.sin(t * 0.5) * 0.012; }
     beacon.material.opacity = (done ? 0.35 : 0.4) + Math.max(0, Math.sin(t * 1.1)) ** 6 * 0.5;

@@ -2,7 +2,7 @@
 // box collisions (stand on tops, get pushed out of sides, ride moving platforms).
 import * as THREE from 'three';
 import { actor } from './characters.js';
-import { blobShadow } from './look.js';
+import { blobShadow, LOW } from './look.js';
 
 const SPEED = 6.2;       // metres per second
 const JUMP = 10.5;       // take-off speed
@@ -13,9 +13,9 @@ const STEP = 0.35;       // ledges lower than this are stepped up onto
 
 export class Player {
   constructor(scene) {
-    // A soft disc under the player instead of a real shadow: cheaper, and it
-    // shows exactly where you'll land.
-    this.actor = actor('engineer', { body: 0xc8202a, hat: null }, { shadow: false });
+    // A soft disc under the player as well as a real shadow: it shows exactly
+    // where you'll land.
+    this.actor = actor('engineer', { body: 0xc8202a, hat: null }, { shadow: !LOW });
     this.mesh = this.actor.group;
     scene.add(this.mesh);
     this.blob = blobShadow(1.3);

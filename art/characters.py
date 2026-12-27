@@ -1,26 +1,39 @@
-"""Build Keystone's characters in Blender and export them as glTF.
+"""Build Keystone's characters and export them as glTF.
 
-Run from the repo root (needs Blender as a Python module: pip install bpy):
-    python art/characters.py
+Run from the repo root:
+    pip install bpy numpy scipy scikit-image
+    python art/characters.py            (everyone, four at a time)
+    python art/characters.py engineer   (just the ones named)
 
-Everything here is original and made from simple shapes, so the models can be
-rebuilt or restyled by editing this file. Each character is a rigid-skinned
-rig (every part follows exactly one bone), which suits the chunky, toy-like
-style and keeps the files tiny.
+Everyone is sculpted in code by art/sculpt.py (see there for how), so the
+people are original and can be restyled by editing CHARACTERS below. This file
+turns a sculpture into something a phone can draw: a thinned-out mesh, one
+painted texture for the whole person, a skeleton, and the animations.
 
-Bones: root > hips > spine > head, arm.L / arm.R on the spine, leg.L / leg.R
-on the hips. Animations: Idle, Run, Jump, Fall, Talk, Wave.
+Bones: root > hips > spine > head; arm, fore (forearm) and thigh, shin, foot
+on each side. Animations: Idle, Run, Jump, Fall, Talk, Wave.
 The character faces -Z in three.js (+Y here, before glTF's axis swap).
 """
 import math
 import os
+import subprocess
 import sys
+import tempfile
 
 import bpy
+import numpy as np
 from mathutils import Vector
+from scipy import ndimage
+from skimage import measure
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sculpt
+from sculpt import Person, step
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web', 'assets', 'models')
 FPS = 30
+TEX_W, TEX_H = 1536, 768        # the left half is the body, the right half the head
+BODY_TRIS, HEAD_TRIS = 5800, 4400
 
 
 def reset():
@@ -28,105 +41,206 @@ def reset():
     bpy.context.scene.render.fps = FPS
 
 
-_mats = {}
-def material(name, rgb, rough=0.7, metal=0.0, emit=None):
-    if name in _mats:
-        return _mats[name]
-    m = bpy.data.materials.new(name)
+# ── From a field to a mesh ───────────────────────────────────
+def contour(fn, lo, hi, cell):
+    """Marching cubes over a box, evaluated in slices to keep memory down."""
+    ax = [np.arange(a, b + cell, cell, np.float32) for a, b in zip(lo, hi)]
+    vol = np.empty([len(a) for a in ax], np.float32)
+    n = 24
+    for i in range(0, len(ax[0]), n):
+        g = np.stack(np.meshgrid(ax[0][i:i + n], ax[1], ax[2], indexing='ij'), -1).astype(np.float32)
+        vol[i:i + n] = fn(g)
+    v, f, _, _ = measure.marching_cubes(vol, 0.0, spacing=(cell,) * 3)
+    return v + np.array(lo), f
+
+
+def thin_out(name, verts, faces, tris):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts.tolist(), [], faces[:, ::-1].tolist())
+    me.update()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    bpy.context.view_layer.objects.active = ob
+    ob.select_set(True)
+    # Drop stray crumbs that marching cubes leaves inside folds.
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(me)
+    seen, keep = set(), []
+    for v0 in bm.verts:
+        if v0 in seen:
+            continue
+        stack, isle = [v0], []
+        seen.add(v0)
+        while stack:
+            v = stack.pop(); isle.append(v)
+            for e in v.link_edges:
+                w = e.other_vert(v)
+                if w not in seen:
+                    seen.add(w); stack.append(w)
+        if len(isle) < 160:
+            keep += isle
+    bmesh.ops.delete(bm, geom=keep, context='VERTS')
+    bm.to_mesh(me); bm.free()
+    mod = ob.modifiers.new('thin', 'DECIMATE')
+    mod.ratio = min(1, tris / max(1, len(me.polygons)))
+    mod.use_collapse_triangulate = True
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    bpy.ops.object.shade_smooth()
+    return ob
+
+
+def unwrap(ob, u0, u1):
+    """Lay the surface out flat between u0 and u1 across the texture."""
+    bpy.ops.object.select_all(action='DESELECT')
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(70), island_margin=0.004, correct_aspect=False)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    uv = ob.data.uv_layers.active.data
+    a = np.empty(len(uv) * 2, np.float32)
+    uv.foreach_get('uv', a)
+    a = a.reshape(-1, 2)
+    a = (a - a.min(0)) / (a.max(0) - a.min(0)) * 0.992 + 0.004
+    a[:, 0] = u0 + a[:, 0] * (u1 - u0)
+    uv.foreach_set('uv', a.ravel())
+
+
+def arrays(ob):
+    me = ob.data
+    me.calc_loop_triangles()
+    nt = len(me.loop_triangles)
+    vi = np.empty(nt * 3, np.int32); me.loop_triangles.foreach_get('vertices', vi)
+    li = np.empty(nt * 3, np.int32); me.loop_triangles.foreach_get('loops', li)
+    co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co)
+    no = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('normal', no)
+    uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers.active.data.foreach_get('uv', uv)
+    return co.reshape(-1, 3)[vi.reshape(-1, 3)], no.reshape(-1, 3)[vi.reshape(-1, 3)], uv.reshape(-1, 2)[li.reshape(-1, 3)]
+
+
+# ── Paint ────────────────────────────────────────────────────
+def bake(person, ob, only, img):
+    """Ask the sculpture what every texel looks like, and write it into the images."""
+    P, N, UV = arrays(ob)
+    W, H = TEX_W, TEX_H
+    px = UV * [W, H] - 0.5
+    T, X, Y, B = [], [], [], []
+    for i, t in enumerate(px):
+        x0, y0 = np.floor(t.min(0)).astype(int); x1, y1 = np.ceil(t.max(0)).astype(int)
+        gx, gy = np.meshgrid(np.arange(x0, x1 + 1), np.arange(y0, y1 + 1))
+        gx, gy = gx.ravel(), gy.ravel()
+        (ax, ay), (bx, by), (cx, cy) = t
+        den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+        if abs(den) < 1e-9:
+            continue
+        a = ((by - cy) * (gx - cx) + (cx - bx) * (gy - cy)) / den
+        b = ((cy - ay) * (gx - cx) + (ax - cx) * (gy - cy)) / den
+        c = 1 - a - b
+        ok = (a > -0.02) & (b > -0.02) & (c > -0.02) & (gx >= 0) & (gy >= 0) & (gx < W) & (gy < H)
+        T.append(np.full(ok.sum(), i)); X.append(gx[ok]); Y.append(gy[ok]); B.append(np.stack([a, b, c], -1)[ok])
+    T, X, Y, B = np.concatenate(T), np.concatenate(X), np.concatenate(Y), np.concatenate(B).astype(np.float32)
+    p = (P[T] * B[..., None]).sum(1).astype(np.float32)
+    nrm = (N[T] * B[..., None]).sum(1)
+    nrm /= np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-9
+    f = lambda q: person.field(q, only)
+
+    def chunks(fn, q, n=160000):
+        r = [fn(q[i:i + n]) for i in range(0, len(q), n)]
+        return [np.concatenate(z) for z in zip(*r)] if isinstance(r[0], tuple) else np.concatenate(r)
+    # Slide each point from the thinned mesh onto the true surface.
+    for _ in range(2):
+        p = p - nrm * np.clip(chunks(f, p), -0.006, 0.006)[:, None].astype(np.float32)
+    col, rough, metal, h = chunks(lambda q: person.paint(q, only), p)
+    # The true surface normal, with the fine relief added.
+    e = 0.0007
+    tet = np.array([[1, -1, -1], [-1, -1, 1], [-1, 1, -1], [1, 1, 1]], np.float32)
+    g = 0
+    for k in tet:
+        q = p + k * e
+        g = g + k * (chunks(f, q) - chunks(lambda r: person.paint(r, only), q)[3])[:, None]
+    g /= np.linalg.norm(g, axis=1, keepdims=True) + 1e-9
+    g = np.where((g * nrm).sum(1, keepdims=True) < 0.15, nrm, g)
+    # Creases where light struggles to reach.
+    ao = np.zeros(len(p), np.float32)
+    for d, w in ((0.006, 0.45), (0.015, 0.3), (0.035, 0.25)):
+        ao += w * np.clip(chunks(f, p + g.astype(np.float32) * d) / d, 0, 1)
+    ao = np.clip(0.35 + 0.65 * ao * 1.12, 0, 1)
+    # Into each triangle's own tangent frame, worked out the way three.js does it.
+    e1, e2 = P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]
+    d1, d2 = UV[:, 1] - UV[:, 0], UV[:, 2] - UV[:, 0]
+    det = d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]
+    det = np.where(np.abs(det) < 1e-12, 1e-12, det)[:, None]
+    tan = ((e1 * d2[:, 1:2] - e2 * d1[:, 1:2]) / det)[T]
+    bit = ((e2 * d1[:, 0:1] - e1 * d2[:, 0:1]) / det)[T]
+    tan = tan - nrm * (tan * nrm).sum(1, keepdims=True); bit = bit - nrm * (bit * nrm).sum(1, keepdims=True)
+    tan /= np.linalg.norm(tan, axis=1, keepdims=True) + 1e-9; bit /= np.linalg.norm(bit, axis=1, keepdims=True) + 1e-9
+    tn = np.stack([(g * tan).sum(1), (g * bit).sum(1), np.maximum((g * nrm).sum(1), 0.05)], 1)
+    tn /= np.linalg.norm(tn, axis=1, keepdims=True)
+    img['col'][Y, X] = col * (0.45 + 0.55 * ao)[:, None]
+    img['nor'][Y, X] = tn * 0.5 + 0.5
+    img['orm'][Y, X] = np.stack([ao, rough, metal], 1)
+    img['hit'][Y, X] = True
+
+
+def image(name, arr, scale=1):
+    """A numpy picture as a Blender image, bled outwards past the seams first."""
+    a = arr
+    if scale > 1:
+        a = a.reshape(a.shape[0] // scale, scale, a.shape[1] // scale, scale, 3).mean((1, 3))
+    h, w = a.shape[:2]
+    im = bpy.data.images.new(name, w, h, alpha=False)
+    if name != 'col':
+        im.colorspace_settings.name = 'Non-Color'
+    px = np.ones((h, w, 4), np.float32)
+    px[..., :3] = a
+    im.pixels.foreach_set(px.ravel())
+    path = os.path.join(tempfile.mkdtemp(), name + '.png')
+    im.filepath_raw = path
+    im.file_format = 'PNG'
+    im.save()
+    return bpy.data.images.load(path)
+
+
+def material(img):
+    near = ndimage.distance_transform_edt(~img['hit'], return_distances=False, return_indices=True)
+    pic = {k: img[k][near[0], near[1]] for k in ('col', 'nor', 'orm')}
+    m = bpy.data.materials.new('Person')
     m.use_nodes = True
-    b = m.node_tree.nodes['Principled BSDF']
-    b.inputs['Base Color'].default_value = (*srgb(rgb), 1)
-    b.inputs['Roughness'].default_value = rough
-    b.inputs['Metallic'].default_value = metal
-    if emit:
-        b.inputs['Emission Color'].default_value = (*srgb(emit), 1)
-        b.inputs['Emission Strength'].default_value = 1.0
-    _mats[name] = m
+    nt = m.node_tree
+    b = nt.nodes['Principled BSDF']
+
+    def tex(key, scale):
+        t = nt.nodes.new('ShaderNodeTexImage')
+        t.image = image(key, pic[key], scale)
+        if key != 'col':
+            t.image.colorspace_settings.name = 'Non-Color'
+        return t
+    nt.links.new(tex('col', 1).outputs['Color'], b.inputs['Base Color'])
+    nm = nt.nodes.new('ShaderNodeNormalMap')
+    nt.links.new(tex('nor', 1).outputs['Color'], nm.inputs['Color'])
+    nt.links.new(nm.outputs['Normal'], b.inputs['Normal'])
+    sep = nt.nodes.new('ShaderNodeSeparateColor')
+    nt.links.new(tex('orm', 2).outputs['Color'], sep.inputs['Color'])
+    nt.links.new(sep.outputs['Green'], b.inputs['Roughness'])
+    nt.links.new(sep.outputs['Blue'], b.inputs['Metallic'])
     return m
 
 
-def srgb(h):
-    """0xRRGGBB (sRGB, as a designer picks it) to linear floats for Blender."""
-    c = [((h >> s) & 255) / 255 for s in (16, 8, 0)]
-    return [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
-
-
-def finish(obj, mat, bone, bevel=0.0, subdiv=0, smooth=True):
-    """Round off a part, give it a material, and bind it fully to one bone."""
-    bpy.context.view_layer.objects.active = obj
-    if bevel:
-        mod = obj.modifiers.new('bevel', 'BEVEL')
-        mod.width = bevel
-        mod.segments = 2
-        mod.limit_method = 'NONE'
-        bpy.ops.object.modifier_apply(modifier=mod.name)
-    if subdiv:
-        mod = obj.modifiers.new('sub', 'SUBSURF')
-        mod.levels = subdiv
-        bpy.ops.object.modifier_apply(modifier=mod.name)
-    if smooth:
-        bpy.ops.object.shade_smooth()
-    obj.data.materials.clear()
-    obj.data.materials.append(mat)
-    vg = obj.vertex_groups.new(name=bone)
-    vg.add(range(len(obj.data.vertices)), 1.0, 'REPLACE')
-    return obj
-
-
-def box(size, loc, mat, bone, bevel=0.04, subdiv=0, smooth=True):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
-    o = bpy.context.active_object
-    o.scale = size
-    bpy.ops.object.transform_apply(scale=True)
-    return finish(o, mat, bone, bevel, subdiv, smooth)
-
-
-def ball(radius, loc, mat, bone, scale=(1, 1, 1), segs=16, rings=10):
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=radius, location=loc, segments=segs, ring_count=rings)
-    o = bpy.context.active_object
-    o.scale = scale
-    bpy.ops.object.transform_apply(scale=True)
-    return finish(o, mat, bone)
-
-
-def cyl(radius, depth, loc, mat, bone, verts=16, rot=(0, 0, 0), scale=(1, 1, 1), bevel=0.0):
-    bpy.ops.mesh.primitive_cylinder_add(radius=radius, depth=depth, location=loc, vertices=verts, rotation=rot)
-    o = bpy.context.active_object
-    o.scale = scale
-    bpy.ops.object.transform_apply(scale=True, rotation=True)
-    return finish(o, mat, bone, bevel)
-
-
-def dome(radius, loc, mat, bone, scale=(1, 1, 1)):
-    """Top half of a sphere (a hard hat or a cap of hair)."""
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=radius, location=(0, 0, 0), segments=20, ring_count=12)
-    o = bpy.context.active_object
-    bpy.ops.object.mode_set(mode='EDIT')
-    bpy.ops.mesh.select_all(action='DESELECT')
-    bpy.ops.object.mode_set(mode='OBJECT')
-    for v in o.data.vertices:
-        v.select = v.co.z < -0.001
-    bpy.ops.object.mode_set(mode='EDIT')
-    bpy.ops.mesh.delete(type='VERT')
-    bpy.ops.object.mode_set(mode='OBJECT')
-    o.location = loc
-    o.scale = scale
-    bpy.ops.object.transform_apply(location=True, scale=True)
-    return finish(o, mat, bone)
-
-
-# Bone layout (head, tail) in metres. Limbs point down so a rotation about the
-# bone's X axis swings them forwards and backwards.
+# ── Bones and weights ────────────────────────────────────────
+S, E, W = sculpt.SHOULDER, sculpt.ELBOW, sculpt.WRIST
 BONES = {
     'root': ((0, 0, 0), (0, 0, 0.3), None),
-    'hips': ((0, 0, 0.72), (0, 0, 0.9), 'root'),
-    'spine': ((0, 0, 0.9), (0, 0, 1.28), 'hips'),
-    'head': ((0, 0, 1.28), (0, 0, 1.75), 'spine'),
-    'arm.L': ((0.36, 0, 1.2), (0.38, 0, 0.72), 'spine'),
-    'arm.R': ((-0.36, 0, 1.2), (-0.38, 0, 0.72), 'spine'),
-    'leg.L': ((0.13, 0, 0.72), (0.13, 0, 0.05), 'hips'),
-    'leg.R': ((-0.13, 0, 0.72), (-0.13, 0, 0.05), 'hips'),
+    'hips': ((0, 0, 0.93), (0, 0, 1.03), 'root'),
+    'spine': ((0, 0, 1.03), (0, 0, 1.46), 'hips'),
+    'head': ((0, -0.02, 1.53), (0, -0.02, 1.80), 'spine'),
 }
+for _s, _n in ((1, 'L'), (-1, 'R')):
+    BONES['arm.' + _n] = ((_s * S[0], S[1], S[2]), (_s * S[0], S[1], E[2]), 'spine')
+    BONES['fore.' + _n] = ((_s * E[0], E[1], E[2]), (_s * E[0], E[1], W[2]), 'arm.' + _n)
+    BONES['leg.' + _n] = ((_s * 0.09, 0, 0.90), (_s * 0.09, 0, 0.505), 'hips')
+    BONES['shin.' + _n] = ((_s * 0.097, 0.0, 0.505), (_s * 0.097, 0.0, 0.10), 'leg.' + _n)
+    BONES['foot.' + _n] = ((_s * 0.10, -0.022, 0.085), (_s * 0.10, -0.022, 0.0), 'shin.' + _n)
 
 
 def armature(name):
@@ -145,181 +259,203 @@ def armature(name):
     return rig
 
 
-def build_body(look):
-    """All the parts of one character. Returns the list of mesh objects."""
-    skin = material(look['name'] + '_skin', look['skin'], 0.6)
-    top = material(look['name'] + '_top', look['top'], 0.75)
-    trousers = material('trousers', look.get('trousers', 0x2b3446), 0.8)
-    boots = material('boots', 0x23262c, 0.55)
-    dark = material('eyes', 0x15171c, 0.3)
-    parts = []
-    # Legs and boots
-    for side, bn in ((1, 'leg.L'), (-1, 'leg.R')):
-        x = 0.13 * side
-        parts.append(box((0.2, 0.22, 0.62), (x, 0, 0.42), trousers, bn, 0.06, 1))
-        parts.append(box((0.22, 0.32, 0.14), (x, 0.04, 0.07), boots, bn, 0.05, 1))
-    # Hips and torso
-    parts.append(box((0.5, 0.3, 0.22), (0, 0, 0.78), trousers, 'hips', 0.08, 1))
-    parts.append(box((0.6, 0.36, 0.5), (0, 0, 1.08), top, 'spine', 0.1, 1))
-    if look.get('stripe'):
-        hv = material('reflective', 0xdfe6ee, 0.35, 0.3)
-        parts.append(box((0.62, 0.38, 0.06), (0, 0, 1.0), hv, 'spine', 0.02, 1))
-        parts.append(box((0.62, 0.38, 0.06), (0, 0, 1.18), hv, 'spine', 0.02, 1))
-    if look.get('apron'):
-        ap = material(look['name'] + '_apron', look['apron'], 0.85)
-        parts.append(box((0.5, 0.06, 0.62), (0, 0.19, 0.98), ap, 'spine', 0.03, 1))
-        parts.append(box((0.62, 0.38, 0.05), (0, 0, 1.28), ap, 'spine', 0.02, 1))   # apron strap
-    if look.get('tie'):
-        # A narrow dark tie on a buttoned-up shirt: a little collar, a knot and a long thin blade.
-        tie = material(look['name'] + '_tie', look['tie'], 0.5)
-        parts.append(box((0.3, 0.3, 0.05), (0, 0.03, 1.335), top, 'spine', 0.02, 1))      # shirt collar
-        parts.append(box((0.07, 0.04, 0.06), (0, 0.185, 1.29), tie, 'spine', 0.015))      # knot
-        parts.append(box((0.05, 0.03, 0.36), (0, 0.19, 1.08), tie, 'spine', 0.01))        # blade
-        parts.append(box((0.07, 0.03, 0.05), (0, 0.19, 0.89), tie, 'spine', 0.015))       # tip
-    if look.get('collar'):
-        c = material(look['name'] + '_collar', look['collar'], 0.7)
-        parts.append(box((0.4, 0.3, 0.06), (0, 0, 1.34), c, 'spine', 0.03, 1))
-    # Arms and hands
-    for side, bn in ((1, 'arm.L'), (-1, 'arm.R')):
-        x = 0.37 * side
-        parts.append(box((0.17, 0.2, 0.48), (x, 0, 0.98), top, bn, 0.07, 1))
-        parts.append(ball(0.09, (x, 0.0, 0.69), skin, bn))
-    # Neck and head (a little big, for a friendly toy-like look)
-    parts.append(cyl(0.09, 0.1, (0, 0, 1.36), skin, 'head'))
-    parts.append(box((0.46, 0.42, 0.42), (0, 0, 1.58), skin, 'head', 0.14, 1))
-    # Eyes and brows
-    for side in (1, -1):
-        parts.append(ball(0.04, (0.1 * side, 0.205, 1.6), dark, 'head', scale=(0.8, 0.5, 1.15), segs=10, rings=6))
-    parts.append(ball(0.045, (0, 0.215, 1.545), skin, 'head', scale=(1, 0.8, 0.9), segs=10, rings=6))   # nose
-    parts.append(box((0.11, 0.03, 0.025), (0, 0.205, 1.465), material('mouth', 0x6e3229, 0.6), 'head', 0.01))
-    if look.get('hat'):
-        hat = material(look['name'] + '_hat', look['hat'], 0.4, 0.1)
-        parts.append(dome(0.27, (0, 0, 1.74), hat, 'head', scale=(1, 1.05, 0.8)))
-        parts.append(cyl(0.3, 0.04, (0, 0.06, 1.74), hat, 'head', 24, scale=(1, 1.15, 1)))
-        parts.append(box((0.05, 0.3, 0.05), (0, 0.02, 1.95), hat, 'head', 0.02))   # ridge
-    if look.get('hair'):
-        hair = material(look['name'] + '_hair', look['hair'], 0.9)
-        parts.append(dome(0.26, (0, -0.02, 1.72), hair, 'head', scale=(1, 1, 0.55)))
-        for side in (1, -1):
-            parts.append(box((0.05, 0.2, 0.12), (0.235 * side, -0.06, 1.66), hair, 'head', 0.02))
-    if look.get('neat'):
-        # Short, neat, side-parted hair: a close cap, trimmed sides and a sweep at the front.
-        neat = material(look['name'] + '_neat', look['neat'], 0.35)
-        parts.append(dome(0.262, (0, -0.015, 1.665), neat, 'head', scale=(1, 1.04, 0.66)))   # a close cap down to the temples
-        parts.append(box((0.34, 0.1, 0.06), (0.04, 0.17, 1.8), neat, 'head', 0.025, 1))         # sweep at the front
-    if look.get('beard'):
-        beard = material(look['name'] + '_beard', look['beard'], 0.95)
-        parts.append(box((0.44, 0.14, 0.2), (0, 0.17, 1.42), beard, 'head', 0.07, 1))
-        parts.append(box((0.22, 0.06, 0.05), (0, 0.23, 1.52), beard, 'head', 0.02))   # moustache
-    if look.get('glasses'):
-        rim = material('glasses', 0x2a2d33, 0.3, 0.6)
-        for side in (1, -1):
-            parts.append(cyl(0.065, 0.02, (0.1 * side, 0.225, 1.6), rim, 'head', 14, rot=(math.pi / 2, 0, 0)))
-        parts.append(box((0.08, 0.02, 0.015), (0, 0.23, 1.62), rim, 'head', 0))
-    if look.get('specs'):
-        # Open wire frames, so the eyes show through.
-        rim = material('specs', 0x3a2c20, 0.4, 0.3)
-        for side in (1, -1):
-            bpy.ops.mesh.primitive_torus_add(location=(0.1 * side, 0.232, 1.6), rotation=(math.pi / 2, 0, 0),
-                                             major_radius=0.072, minor_radius=0.011, major_segments=20, minor_segments=6)
-            parts.append(finish(bpy.context.active_object, rim, 'head'))
-        parts.append(box((0.06, 0.018, 0.016), (0, 0.235, 1.615), rim, 'head', 0))
-    return parts
+def weigh(person, ob, only):
+    """How much each bone moves each point: soft at the joints, solid in between."""
+    n = len(ob.data.vertices)
+    co = np.empty(n * 3, np.float32); ob.data.vertices.foreach_get('co', co)
+    p = co.reshape(-1, 3)
+    z, ax = p[:, 2], np.abs(p[:, 0])
+    w = {b: np.zeros(n, np.float32) for b in BONES}
+    head = step(1.485, 1.575, z)
+    if only == 'head':
+        long = step(1.60, 1.50, z) * (p[:, 1] < -0.03) if person.style == 'long' else 0
+        head = np.maximum(step(1.485, 1.565, z), long)
+        w['head'], w['spine'] = head, 1 - head
+    else:
+        ds = person.parts(p, 'body')
+        arm_d = np.minimum(np.minimum(ds['sleeve'], ds['hand']), ds['cuff'])
+        body_d = np.minimum(np.minimum(person.torso(p), ds['trousers']), np.minimum(ds['shoe'], ds['apron']))
+        arm = step(-0.012, 0.012, body_d - arm_d)
+        arm = np.where(z > 1.33, step(0.128, 0.208, ax) * step(1.30, 1.35, z) + arm * (1 - step(1.30, 1.35, z)), arm)
+        arm = np.where((z < 1.30) & (ax < 0.15), 0, arm)
+        fore = step(E[2] + 0.055, E[2] - 0.055, z)
+        leg = step(0.955, 0.830, z)
+        shin = step(0.505 + 0.06, 0.505 - 0.06, z)
+        foot = step(0.125, 0.075, z)
+        ap = (ds['apron'] < np.minimum(ds['trousers'], ds['shoe']))
+        leg = np.where(ap, leg * 0.45, leg); shin = np.where(ap, 0, shin)
+        side = np.where(p[:, 0] >= 0, 1, 0)
+        soft = np.clip(p[:, 0] / 0.03 * 0.5 + 0.5, 0, 1)          # the two legs share the middle
+        spine = step(0.965, 1.075, z)
+        rest = 1 - arm
+        w['head'] = rest * head
+        w['spine'] = rest * (1 - head) * spine
+        w['hips'] = rest * (1 - spine) * (1 - leg)
+        for nme, s, sf in (('L', side, soft), ('R', 1 - side, 1 - soft)):
+            w['arm.' + nme] = arm * (1 - fore) * s
+            w['fore.' + nme] = arm * fore * s
+            w['leg.' + nme] = rest * (1 - spine) * leg * (1 - shin) * sf
+            w['shin.' + nme] = rest * leg * shin * (1 - foot) * s
+            w['foot.' + nme] = rest * leg * shin * foot * s
+    for b, a in w.items():
+        g = ob.vertex_groups.new(name=b)
+        for i in np.nonzero(a > 0.004)[0]:
+            g.add([int(i)], float(a[i]), 'REPLACE')
 
 
-def bind(rig, parts):
+def wire(points, r, seg=6, closed=False):
+    """A thin round wire through some points, for spectacles."""
+    cu = bpy.data.curves.new('wire', 'CURVE')
+    cu.dimensions = '3D'; cu.bevel_depth = r; cu.bevel_resolution = 1; cu.resolution_u = 2
+    sp = cu.splines.new('POLY')
+    sp.points.add(len(points) - 1)
+    for a, b in zip(sp.points, points):
+        a.co = (*b, 1)
+    sp.use_cyclic_u = closed
+    ob = bpy.data.objects.new('wire', cu)
+    bpy.context.scene.collection.objects.link(ob)
     bpy.ops.object.select_all(action='DESELECT')
-    for p in parts:
-        p.select_set(True)
-    bpy.context.view_layer.objects.active = parts[0]
+    ob.select_set(True); bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.convert(target='MESH')
+    bpy.ops.object.shade_smooth()
+    return bpy.context.active_object
+
+
+def spectacles(look):
+    if not (look.get('glasses') or look.get('specs')):
+        return []
+    r = 0.0011 if look.get('specs') else 0.0019
+    out = []
+    for s in (1, -1):
+        c = Vector((s * 0.0325, 0.0985, 1.6850))
+        rim = []
+        for i in range(20):
+            a = 2 * math.pi * i / 20
+            ex = 1.0 if look.get('specs') else 0.62
+            rx, rz = 0.0215, 0.0190 if look.get('specs') else 0.0165
+            ca, sa = math.cos(a), math.sin(a)
+            x = rx * math.copysign(abs(ca) ** ex, ca); z = rz * math.copysign(abs(sa) ** ex, sa)
+            rim.append(c + Vector((x, -5.0 * max(0, x * s) ** 2 - 0.10 * abs(x) * (x * s > 0), z)))
+        out.append(wire(rim, r, closed=True))
+        out.append(wire([(s * 0.0535, 0.0930, 1.690), (s * 0.0745, 0.070, 1.690), (s * 0.0830, 0.010, 1.688), (s * 0.0825, -0.010, 1.680)], r))
+    out.append(wire([(-0.0115, 0.0990, 1.690), (0, 0.1035, 1.6925), (0.0115, 0.0990, 1.690)], r))
+    return out
+
+
+def build(look):
+    """The whole person: returns the rig with its skinned, painted mesh."""
+    person = Person(look)
+    body = thin_out('body', *contour(lambda p: person.field(p, 'body'), (-0.36, -0.21, -0.01), (0.36, 0.26, 1.565), 0.0052), BODY_TRIS)
+    head = thin_out('head', *contour(lambda p: smax_low(person.field(p, 'head'), p, person.style == 'long'), (-0.135, -0.165, 1.44 if person.style == 'long' else 1.455), (0.135, 0.165, 1.86), 0.0030), HEAD_TRIS)
+    unwrap(body, 0.0, 0.5)
+    unwrap(head, 0.5, 1.0)
+    img = {k: np.zeros((TEX_H, TEX_W, 3), np.float32) for k in ('col', 'nor', 'orm')}
+    img['hit'] = np.zeros((TEX_H, TEX_W), bool)
+    bake(person, body, 'body', img)
+    bake(person, head, 'head', img)
+    extra = spectacles(look)
+    if extra:   # their paint is a little dark patch kept in the corner of the picture
+        s = slice(TEX_H - 6, TEX_H), slice(TEX_W // 2 - 4, TEX_W // 2 + 4)
+        img['col'][s] = [0.10, 0.08, 0.07] if look.get('glasses') else [0.45, 0.36, 0.22]
+        img['nor'][s] = [0.5, 0.5, 1.0]; img['orm'][s] = [1, 0.25, 0.7]; img['hit'][s] = True
+        for o in extra:
+            lay = o.data.uv_layers.new(name='UVMap')
+            lay.data.foreach_set('uv', [0.5, 1 - 2 / TEX_H] * len(o.data.loops))
+            g = o.vertex_groups.new(name='head')
+            g.add(range(len(o.data.vertices)), 1.0, 'REPLACE')
+    mat = material(img)
+    weigh(person, body, 'body')
+    weigh(person, head, 'head')
+    rig = armature(look['name'])
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in [head, body, *extra]:
+        o.data.uv_layers[0].name = 'UVMap'
+        o.data.materials.clear(); o.data.materials.append(mat)
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = body
     bpy.ops.object.join()
-    body = bpy.context.active_object
-    body.name = rig.name + 'Body'
-    body.parent = rig
-    mod = body.modifiers.new('rig', 'ARMATURE')
+    ob = bpy.context.active_object
+    ob.name = look['name'] + 'Body'
+    ob.parent = rig
+    mod = ob.modifiers.new('rig', 'ARMATURE')
     mod.object = rig
-    return body
+    return rig
+
+
+def smax_low(d, p, long):
+    """Trim the head's open neck below the collar."""
+    return d if long else np.maximum(d, 1.466 - p[..., 2])
 
 
 # ── Animation ────────────────────────────────────────────────
-def key(rig, frame, pose):
-    """pose: {bone: (rx, ry, rz) in degrees, or ('loc', (x, y, z))}."""
-    for bn, val in pose.items():
+def key(rig, frame, pose, lift=0.0):
+    for bn in BONES:
         pb = rig.pose.bones[bn]
-        if val and val[0] == 'loc':
-            pb.location = val[1]
-            pb.keyframe_insert('location', frame=frame)
-        else:
-            pb.rotation_mode = 'XYZ'
-            pb.rotation_euler = [math.radians(a) for a in val]
-            pb.keyframe_insert('rotation_euler', frame=frame)
-
-
-ALL = ['root', 'hips', 'spine', 'head', 'arm.L', 'arm.R', 'leg.L', 'leg.R']
+        pb.rotation_mode = 'XYZ'
+        x, y, z = pose.get(bn, (0, 0, 0))
+        if '.' in bn:      # limb bones hang downwards, so their X axis turns the other way
+            x = -x
+        pb.rotation_euler = [math.radians(a) for a in (x, y, z)]
+        pb.keyframe_insert('rotation_euler', frame=frame)
+    pb = rig.pose.bones['root']
+    pb.location = (0, lift, 0)                      # bone Y points up along the root bone
+    pb.keyframe_insert('location', frame=frame)
 
 
 def action(rig, name, frames):
-    """frames: list of (frame, pose). Every bone not named is keyed at rest."""
+    """frames: list of (frame, pose, lift). Bones not named stay at rest."""
     rig.animation_data_create()
     act = bpy.data.actions.new(name)
     act.use_fake_user = True
     rig.animation_data.action = act
-    for f, pose in frames:
-        full = {b: (0, 0, 0) for b in ALL}
-        full.update(pose)
-        loc = full.pop('lift', 0)
-        key(rig, f, full)
-        key(rig, f, {'root': ('loc', (0, loc, 0))})   # bone Y points up along the root bone
-    for fc in getattr(act, 'fcurves', []):
-        for kp in fc.keyframe_points:
-            kp.interpolation = 'BEZIER'
+    for f, pose, *lift in frames:
+        key(rig, f, pose, *lift)
     # Park it on its own NLA track so the exporter writes every action.
     tr = rig.animation_data.nla_tracks.new()
     tr.name = name
-    tr.strips.new(name, frames[0][0], act)
+    tr.strips.new(name, int(frames[0][0]), act)
     rig.animation_data.action = None
-    return act
 
 
 def animate(rig, wave=False):
-    # Bone X rotation: positive swings a limb backwards, negative forwards.
-    action(rig, 'Idle', [
-        (1, {'spine': (0, 0, 0), 'arm.L': (0, 0, -4), 'arm.R': (0, 0, 4)}),
-        (31, {'spine': (-2, 0, 0), 'head': (3, 0, 0), 'arm.L': (-3, 0, -6), 'arm.R': (-3, 0, 6), 'lift': 0.01}),
-        (61, {'spine': (0, 0, 0), 'arm.L': (0, 0, -4), 'arm.R': (0, 0, 4)}),
-    ])
-    s = 40
-    action(rig, 'Run', [
-        (1, {'leg.L': (-s, 0, 0), 'leg.R': (s, 0, 0), 'arm.L': (s, 0, -6), 'arm.R': (-s, 0, 6), 'spine': (-8, 0, 3), 'hips': (0, 0, -6)}),
-        (5, {'leg.L': (-s * 0.2, 0, 0), 'leg.R': (s * 0.2, 0, 0), 'arm.L': (s * 0.2, 0, -6), 'arm.R': (-s * 0.2, 0, 6), 'spine': (-8, 0, 0), 'lift': 0.07}),
-        (9, {'leg.L': (s, 0, 0), 'leg.R': (-s, 0, 0), 'arm.L': (-s, 0, -6), 'arm.R': (s, 0, 6), 'spine': (-8, 0, -3), 'hips': (0, 0, 6)}),
-        (13, {'leg.L': (s * 0.2, 0, 0), 'leg.R': (-s * 0.2, 0, 0), 'arm.L': (-s * 0.2, 0, -6), 'arm.R': (s * 0.2, 0, 6), 'spine': (-8, 0, 0), 'lift': 0.07}),
-        (17, {'leg.L': (-s, 0, 0), 'leg.R': (s, 0, 0), 'arm.L': (s, 0, -6), 'arm.R': (-s, 0, 6), 'spine': (-8, 0, 3), 'hips': (0, 0, -6)}),
-    ])
-    action(rig, 'Jump', [
-        (1, {'leg.L': (-35, 0, 0), 'leg.R': (10, 0, 0), 'arm.L': (-150, 0, -15), 'arm.R': (-150, 0, 15), 'spine': (5, 0, 0), 'head': (-8, 0, 0)}),
-        (11, {'leg.L': (-30, 0, 0), 'leg.R': (14, 0, 0), 'arm.L': (-160, 0, -20), 'arm.R': (-160, 0, 20), 'spine': (6, 0, 0), 'head': (-10, 0, 0)}),
-    ])
-    action(rig, 'Fall', [
-        (1, {'leg.L': (-15, 0, 4), 'leg.R': (12, 0, -4), 'arm.L': (-20, 0, -70), 'arm.R': (-20, 0, 70), 'head': (6, 0, 0)}),
-        (9, {'leg.L': (-8, 0, 4), 'leg.R': (18, 0, -4), 'arm.L': (-25, 0, -80), 'arm.R': (-25, 0, 80), 'head': (6, 0, 0)}),
-        (17, {'leg.L': (-15, 0, 4), 'leg.R': (12, 0, -4), 'arm.L': (-20, 0, -70), 'arm.R': (-20, 0, 70), 'head': (6, 0, 0)}),
-    ])
-    action(rig, 'Talk', [
-        (1, {'head': (0, 0, 0), 'arm.R': (-25, 0, 10), 'arm.L': (0, 0, -4)}),
-        (9, {'head': (6, 0, 4), 'arm.R': (-45, 0, 25), 'arm.L': (0, 0, -4)}),
-        (17, {'head': (-2, 0, -3), 'arm.R': (-30, 0, 12), 'arm.L': (-5, 0, -8)}),
-        (25, {'head': (5, 0, 2), 'arm.R': (-50, 0, 20), 'arm.L': (0, 0, -4)}),
-        (33, {'head': (0, 0, 0), 'arm.R': (-25, 0, 10), 'arm.L': (0, 0, -4)}),
-    ])
+    # X rotation: on a limb, negative swings it forwards. A knee bends with a
+    # positive X, an elbow with a negative one. On the spine, negative leans forwards.
+    rest = {'fore.L': (-14, 0, 0), 'fore.R': (-14, 0, 0), 'arm.L': (2, 0, -1), 'arm.R': (2, 0, 1)}
+    idle = []
+    for i in range(9):                              # breathing, with the weight shifting from foot to foot
+        a = 2 * math.pi * i / 8
+        b, s = math.sin(a * 2), math.sin(a)
+        idle.append((1 + i * 15, {**rest, 'spine': (0.8 * b, 0, -0.8 * s), 'head': (-0.8 * b - 1, 5 * math.sin(a + 0.6), 0.6 * s),
+                                  'hips': (0, 0, 1.0 * s), 'leg.L': (0, 0, -1.0 * s), 'leg.R': (0, 0, -1.0 * s),
+                                  'arm.L': (2 + b, 0, -1 - 0.8 * b), 'arm.R': (2 + b, 0, 1 + 0.8 * b),
+                                  'fore.L': (-15 - 2 * s, 0, 0), 'fore.R': (-15 + 2 * s, 0, 0)}, 0.0))
+    action(rig, 'Idle', idle)
+    run = []
+    for i in range(17):
+        a = 2 * math.pi * i / 16
+        pose = {'spine': (-9, 7 * math.cos(a), 0), 'hips': (-3, -6 * math.cos(a), 1.5 * math.sin(a)), 'head': (6, -3 * math.cos(a), 0)}
+        for n, ph, sg in (('L', a, 1), ('R', a + math.pi, -1)):
+            c, s = math.cos(ph), math.sin(ph)
+            pose['leg.' + n] = (-14 - 38 * c, 0, 0)
+            pose['shin.' + n] = (16 + 78 * max(0, -math.sin(ph - 0.35)) ** 1.3 + 14 * max(0, s), 0, 0)
+            pose['foot.' + n] = (-8 * c + 22 * max(0, math.sin(ph - 0.9)), 0, 0)
+            pose['arm.' + n] = (6 + 34 * c, 0, -5 * sg)
+            pose['fore.' + n] = (-82 + 16 * c, 0, 0)
+        run.append((1 + i, pose, -0.030 + 0.055 * abs(math.sin(a))))
+    action(rig, 'Run', run)
+    up = {'leg.L': (-58, 0, 0), 'shin.L': (72, 0, 0), 'leg.R': (6, 0, 0), 'shin.R': (32, 0, 0), 'foot.L': (18, 0, 0), 'foot.R': (28, 0, 0),
+          'arm.L': (34, 0, -14), 'fore.L': (-62, 0, 0), 'arm.R': (-74, 0, 12), 'fore.R': (-58, 0, 0), 'spine': (-6, 0, 0), 'head': (4, 0, 0)}
+    action(rig, 'Jump', [(1, up), (11, {**up, 'leg.L': (-50, 0, 0), 'arm.R': (-84, 0, 16)})])
+    fall = lambda k: {'leg.L': (-26 + k, 0, -3), 'shin.L': (34, 0, 0), 'leg.R': (4 - k, 0, 3), 'shin.R': (30 + k, 0, 0), 'foot.L': (20, 0, 0), 'foot.R': (20, 0, 0),
+                      'arm.L': (-14, 0, -48 - k), 'arm.R': (-14, 0, 48 + k), 'fore.L': (-34, 0, 0), 'fore.R': (-34, 0, 0), 'spine': (-5, 0, 0), 'head': (-6, 0, 0)}
+    action(rig, 'Fall', [(1, fall(0)), (9, fall(6)), (17, fall(0))])
+    talk = []
+    for i, (hx, hy, ax_, fx, lx) in enumerate([(0, 0, -16, -62, -14), (-4, 5, -26, -88, -16), (2, -4, -20, -70, -30), (-5, 3, -30, -96, -44), (1, -2, -18, -66, -22), (0, 0, -16, -62, -14)]):
+        talk.append((1 + i * 11, {**rest, 'head': (hx, hy, 0), 'spine': (0, hy * 0.4, 0), 'arm.R': (ax_, 0, 5), 'fore.R': (fx, 0, 0), 'arm.L': (0, 0, -2), 'fore.L': (lx, 0, 0)}))
+    action(rig, 'Talk', talk)
     if wave:
-        action(rig, 'Wave', [
-            (1, {'arm.R': (-160, 0, 30), 'head': (0, 0, -6)}),
-            (7, {'arm.R': (-160, 0, 0), 'head': (0, 0, -6)}),
-            (13, {'arm.R': (-160, 0, 30), 'head': (0, 0, -6)}),
-            (19, {'arm.R': (-160, 0, 0), 'head': (0, 0, -6)}),
-            (25, {'arm.R': (-160, 0, 30), 'head': (0, 0, -6)}),
-        ])
+        w = lambda k: {**rest, 'head': (0, 0, -3), 'arm.R': (-46, 0, 62), 'fore.R': (-30, 0, 84 + k), 'spine': (0, 0, 1)}
+        action(rig, 'Wave', [(1, w(-16)), (8, w(18)), (15, w(-16)), (22, w(18)), (29, w(-16))])
 
 
 def export(rig, filename):
@@ -332,49 +468,71 @@ def export(rig, filename):
     bpy.ops.export_scene.gltf(
         filepath=path, export_format='GLB', use_selection=True,
         export_animations=True, export_animation_mode='NLA_TRACKS',
-        export_apply=True, export_yup=True, export_texcoords=False,
+        export_apply=False, export_yup=True, export_texcoords=True,
+        export_image_format='WEBP', export_image_quality=80,
         export_skins=True, export_def_bones=False,
     )
     print('wrote', path, os.path.getsize(path), 'bytes')
 
 
+# What each person looks like. Colours are 0xRRGGBB.
+#   skin, hair, eyes, top, trousers, shoes    colours (hair also colours the brows)
+#   style      short, neat (side parting), crop, balding, curly, bob, long, bun
+#   fem, girth (metres round the middle), age (0 to 1), stubble (0 to 1), jaw, nose
+#   jacket     a suit jacket in the top colour, over a shirt in the collar colour
+#   collar     shirt collar colour; tie, tie_wide, tie_stripe; apron; stripe (reflective bands)
+#   hat        colour, with hat_kind cap, hard or captain; beard; glasses or specs (thin wire)
 CHARACTERS = {
     # The player: a red shirt, a thin black tie and neat dark hair (a nod to 1970s synth-pop stage wear).
-    'engineer': dict(name='Engineer', skin=0xe2a982, top=0xc8202a, tie=0x14161a, neat=0x1c1712, trousers=0x1a1c22),
-    'merchant': dict(name='Merchant', skin=0x8d5a3b, top=0x2f8f83, apron=0xe9dcc0, hair=0x2a1d17, trousers=0x4a3b2e, wave=True),
-    'florist': dict(name='Florist', skin=0xf0c4a0, top=0xd0527a, apron=0x6fae5a, hair=0xc4642c, trousers=0x3e3550, wave=True),
-    'porter': dict(name='Porter', skin=0x6b4630, top=0x4c6b3a, hat=0x9a6b3c, trousers=0x3a3328, wave=True),
-    'clerk': dict(name='Clerk', skin=0xc68f6a, top=0x2b3a5c, collar=0xe9e2d0, hair=0x9a9a9a, glasses=True, trousers=0x2a2d36, wave=True),
-    'organiser': dict(name='Organiser', skin=0xe8b48e, top=0xe8b923, hat=0x2e7d5b, trousers=0x34405a, wave=True),
+    'engineer': dict(name='Engineer', skin=0xdba583, top=0xb81c26, tie=0x101114, tie_wide=0.25, hair=0x1f1712, style='neat', trousers=0x1c1e24, shoes=0x141210, age=0.2),
+    'merchant': dict(name='Merchant', skin=0x8d5a3b, top=0x2b7f75, apron=0xd8ccb0, hair=0x1c1410, style='curly', trousers=0x4a3b2e, age=0.4, stubble=0.5, wave=True),
+    'florist': dict(name='Florist', fem=True, skin=0xecc0a0, top=0xb84a6c, apron=0x5f8a50, hair=0xa8562a, style='bun', eyes=0x4a7058, trousers=0x3e3550, wave=True),
+    'porter': dict(name='Porter', skin=0x6b4630, top=0x4c613a, hat=0x7d5a38, hair=0x14100c, style='crop', trousers=0x3a3328, stubble=0.6, girth=0.012, wave=True),
+    'clerk': dict(name='Clerk', skin=0xc08a66, top=0x2b3a5c, jacket=True, collar=0xe9e2d0, hair=0x8c8c8c, style='short', glasses=True, trousers=0x2a2d36, age=0.7, wave=True),
+    'organiser': dict(name='Organiser', fem=True, skin=0xe2b090, top=0xc99a20, hat=0x2e6d50, hair=0x5a3820, style='bob', trousers=0x34405a, wave=True),
     # The Measures Floor (Chapter 6).
-    'supervisor': dict(name='Supervisor', skin=0xe8c1a0, top=0x9aa3a8, tie=0x2e5a46, neat=0xb8a37a, trousers=0x3a3f46, wave=True),
-    'developer': dict(name='Developer', skin=0xa86f4e, top=0x5a7a6a, collar=0xe9e2d0, hair=0x2a1a12, glasses=True, trousers=0x2e3440, wave=True),
-    'reviewer': dict(name='Reviewer', skin=0xf1cfb2, top=0xc9b48a, hair=0x7a4a2a, trousers=0x4a4238, wave=True),
+    'supervisor': dict(name='Supervisor', skin=0xe3bc9c, top=0xb4bcc0, tie=0x2e5a46, hair=0xa08a62, style='neat', trousers=0x3a3f46, age=0.6, girth=0.02, wave=True),
+    'developer': dict(name='Developer', fem=True, skin=0xa06a4a, top=0x55705f, collar=0xe9e2d0, hair=0x201510, style='curly', glasses=True, trousers=0x2e3440, wave=True),
+    'reviewer': dict(name='Reviewer', fem=True, skin=0xeac6aa, top=0xb8a47c, hair=0x64402a, style='long', eyes=0x5a7080, trousers=0x4a4238, wave=True),
     # The Departments (Chapter 7).
-    'facilities': dict(name='Facilities', skin=0xd8a47c, top=0xe07b22, collar=0xf0e8d0, hair=0x6a4a2a, trousers=0x3a3f46, wave=True),
-    'mover': dict(name='Mover', skin=0x9a6a48, top=0x3a5f8a, hat=0x2a2c30, trousers=0x2e4a6a, wave=True),
-    'seller': dict(name='Seller', skin=0xf0c8a8, top=0x2a9d8f, hair=0x1a1a1a, trousers=0x34343c, wave=True),
-    'cashier': dict(name='Cashier', skin=0xc89070, top=0x30363e, tie=0xb8902a, neat=0x8a8a8a, glasses=True, trousers=0x26282e, wave=True),
-    'storeman': dict(name='Storeman', skin=0x7a4e34, top=0x8a6d2e, hat=0xf0c419, trousers=0x3a3328, wave=True),
-    'analyst': dict(name='Analyst', skin=0xe6b896, top=0x5e7fa8, collar=0xe9e2d0, hair=0xb05a2a, glasses=True, trousers=0x3e3a48, wave=True),
+    'facilities': dict(name='Facilities', skin=0xd09c76, top=0xc8651c, stripe=True, collar=0xe0d4b8, hair=0x5a3f26, style='short', trousers=0x3a3f46, stubble=0.7, girth=0.015, wave=True),
+    'mover': dict(name='Mover', skin=0x92623f, top=0x365880, hat=0x2a2c30, hair=0x16110d, style='crop', trousers=0x2e4a6a, stubble=0.5, wave=True),
+    'seller': dict(name='Seller', fem=True, skin=0xe8c0a0, top=0x28867a, jacket=True, collar=0xeee9df, hair=0x15110f, style='bob', trousers=0x2c2c34, wave=True),
+    'cashier': dict(name='Cashier', skin=0xc08a6a, top=0x30363e, jacket=True, collar=0xe6e2d8, tie=0x9a7424, hair=0x7c7c7c, style='balding', glasses=True, trousers=0x26282e, age=0.8, wave=True),
+    'storeman': dict(name='Storeman', skin=0x744a31, top=0x80652c, hat=0xe0ae14, hat_kind='hard', hair=0x120e0b, style='crop', trousers=0x3a3328, stubble=0.4, age=0.5, wave=True),
+    'analyst': dict(name='Analyst', fem=True, skin=0xe0b292, top=0x587698, collar=0xe9e2d0, hair=0x9a4e26, style='long', glasses=True, eyes=0x55745a, trousers=0x3e3a48, wave=True),
     # The Workshop (Chapter 8).
-    'manager': dict(name='Manager', skin=0xeab898, top=0x3d4a5c, collar=0xf2efe6, tie=0xc8963a, neat=0x5a3a22, trousers=0x2e3644, wave=True),
-    'screens': dict(name='Screens', skin=0xf0c6a6, top=0x4f8f9a, collar=0xe9e2d0, hair=0xa8502c, trousers=0x3a3a48, wave=True),
-    'records': dict(name='Records', skin=0xe6bfa0, top=0x8a7a4e, tie=0x5a2e22, neat=0x2a2018, specs=True, trousers=0x4a4434, wave=True),
-    'rules': dict(name='Rules', skin=0x9a684a, top=0x7a5a86, apron=0xc9b896, hair=0x3a2a22, trousers=0x34303c, wave=True),
+    'manager': dict(name='Manager', skin=0xe2b294, top=0x3a4658, jacket=True, collar=0xf0ede4, tie=0xb0822e, tie_stripe=True, hair=0x50341f, style='neat', eyes=0x56707e, trousers=0x323c4c, age=0.55, girth=0.018, wave=True),
+    'screens': dict(name='Screens', fem=True, skin=0xe9c0a2, top=0x477f8a, hair=0x8c4424, style='bob', eyes=0x4c6c50, trousers=0x3a3a48, wave=True),
+    'records': dict(name='Records', skin=0xdfb99a, top=0x7a6c46, collar=0xe4dcc6, tie=0x5a2e22, hair=0x241b14, style='neat', specs=True, trousers=0x4a4434, age=0.5, wave=True),
+    'rules': dict(name='Rules', fem=True, skin=0x93624a, top=0x6e5278, apron=0xb8a886, hair=0x2a1e18, style='bun', trousers=0x34303c, age=0.5, wave=True),
     # The Ferry Terminal (Chapter 9).
-    'captain': dict(name='Captain', skin=0x8a5a3e, top=0x22344a, collar=0xf2efe6, hat=0xf3ead8, tie=0xd8684a, trousers=0x1c2430, wave=True),
-    'shedkeeper': dict(name='Shedkeeper', skin=0xe0ab88, top=0xe0b02c, beard=0x9a8a78, hair=0x9a8a78, trousers=0x3a4650, wave=True),
-    'gilly': dict(name='Gilly', skin=0xd9a77c, top=0x6b4fa0, collar=0xe9e2d0, hair=0xd8d8d8, beard=0xe2e2e2, glasses=True, trousers=0x3b3f48, wave=True),
+    'captain': dict(name='Captain', fem=True, skin=0x7d5038, top=0x1e2e42, jacket=True, collar=0xf0ede4, hat=0xeae4d4, hat_kind='captain', tie=0x15191f, hair=0x15100d, style='bun', trousers=0x1c2430, age=0.4, wave=True),
+    'shedkeeper': dict(name='Shedkeeper', skin=0xd49e7c, top=0xb58a1e, beard=0x8a7c6c, hair=0x8a7c6c, style='balding', eyes=0x5a7078, trousers=0x35414c, age=0.9, girth=0.026, wave=True),
+    'gilly': dict(name='Gilly', skin=0xcf9d76, top=0x5e4688, collar=0xe4dccb, hair=0xcfcdc8, style='short', beard=0xd6d3cc, glasses=True, eyes=0x4c6a80, trousers=0x3b3f48, age=0.9, girth=0.01, wave=True),
 }
 
+
+def main(cid):
+    look = CHARACTERS[cid]
+    reset()
+    rig = build(look)
+    animate(rig, wave=look.get('wave', False))
+    export(rig, cid + '.glb')
+
+
 if __name__ == '__main__':
-    only = sys.argv[1:] or list(CHARACTERS)
-    for cid in only:
-        look = CHARACTERS[cid]
-        reset()
-        _mats.clear()
-        rig = armature(look['name'])
-        bind(rig, build_body(look))
-        animate(rig, wave=look.get('wave', False))
-        export(rig, cid + '.glb')
+    todo = sys.argv[1:] or list(CHARACTERS)
+    if len(todo) == 1:
+        main(todo[0])
+    else:   # each in its own process, a few at a time
+        jobs = max(1, os.cpu_count() or 1)
+        running, bad = [], []
+        while todo or running:
+            while todo and len(running) < jobs:
+                c = todo.pop(0)
+                running.append((c, subprocess.Popen([sys.executable, os.path.abspath(__file__), c], stdout=subprocess.DEVNULL)))
+            c, pr = running.pop(0)
+            (bad.append(c) if pr.wait() else print('built', c))
+        if bad:
+            sys.exit(f'failed: {bad}')

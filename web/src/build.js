@@ -3,15 +3,29 @@
 // its axis-aligned bounding box, and how far it moved this frame (delta),
 // so the player can ride along on moving platforms.
 import * as THREE from 'three';
-import { halo } from './look.js';
+import { halo, surface } from './look.js';
 
 // Materials and box shapes are shared, so a world with a hundred racks
 // asks the GPU to switch materials a handful of times, not a hundred.
 // Don't change a shared material's colour or opacity in place: make your own.
 const mats = new Map();
+//   opts.surface: 'paint' (old paint), 'wood' (grain) or 'none'. Left out, timber colours get
+//   grain and everything else gets old paint. See-through things are left plain.
+const hsl = {};
+const isWood = (c) => {   // art/props.py uses the same rule
+  const { h, s, l } = new THREE.Color(c).getHSL(hsl, THREE.SRGBColorSpace), v = l + s * Math.min(l, 1 - l), sv = v ? 2 * (1 - l / v) : 0;
+  return h >= 21 / 360 && h <= 41 / 360 && sv >= 0.26 && sv <= 0.66 && l < 0.66;
+};
 export function mat(color, opts = {}) {
   const key = color + JSON.stringify(opts);
-  if (!mats.has(key)) mats.set(key, new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.85, metalness: 0.05, ...opts }));
+  if (!mats.has(key)) {
+    const { surface: want, ...rest } = opts;
+    const kind = want || (rest.transparent ? 'none' : isWood(color) ? 'wood' : 'paint');
+    const maps = kind === 'none' ? {} : surface(kind, { relief: kind === 'wood' ? 0.8 : 0.7 });
+    const m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0.05, ...maps, ...rest });
+    if (maps.roughnessMap) m.roughness = Math.min(1, m.roughness * 1.35);   // the picture averages about 0.65
+    mats.set(key, m);
+  }
   return mats.get(key);
 }
 const glows = new Map();
@@ -36,6 +50,15 @@ export function boxGeo(w, h, d) {
     col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = k;
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  // Texture coordinates in metres, so stone and grain are the same size on everything.
+  // The plain 0 to 1 ones move to the second set, for things drawn to fit a face.
+  const uv = g.attributes.uv;
+  g.setAttribute('uv1', uv.clone());
+  const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let i = 0; i < uv.count; i++) {
+    const [a, b] = faces[Math.floor(i / 4)];
+    uv.setXY(i, uv.getX(i) * a, uv.getY(i) * b);
+  }
   boxes.set(key, g);
   return g;
 }
