@@ -76,6 +76,7 @@ export function build(ctx) {
   // ── Atmosphere: dusk on a hilltop, warm sky low down, deep blue overhead ──
   atmosphere(ctx, group, {
     sky: [0x14213f, 0xd98a6a, 0x2a2238],
+    clouds: 0.55,
     fog: [45, 170],
     hemi: [0xa8b8e8, 0x4a3328, 1.0],
     sun: { color: 0xffc08a, intensity: 2.2, pos: [-22, 18, 14], shadow: 24 },

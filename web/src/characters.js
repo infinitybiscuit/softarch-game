@@ -5,8 +5,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { person } from './build.js';
+import { LOW } from './look.js';
 
-const VERSION = 7;   // bump when the models change, so phones fetch the new files
+const VERSION = 8;   // bump when the models change, so phones fetch the new files
 const loader = new GLTFLoader();
 const cache = new Map();
 function load(id) {
@@ -50,7 +51,8 @@ export function actor(id, fallback, { shadow = true } = {}) {
     model.traverse((o) => {
       if (o.isMesh) {
         o.castShadow = shadow;
-        o.receiveShadow = false;
+        o.receiveShadow = !LOW;
+        o.material.color.setScalar(1.5);   // lift people a little out of the scene, so faces read on a small screen
         o.frustumCulled = false;   // skinned meshes can be culled wrongly as they animate
       }
     });

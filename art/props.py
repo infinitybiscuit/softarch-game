@@ -4,8 +4,11 @@ Run from the repo root (needs Blender as a Python module: pip install bpy):
     python art/props.py          (both packs)
     python art/props.py act2     (only the Act 2 pack)
 
-Each prop is a single mesh with one material and per-face vertex colours, so
-the game can draw many copies as one instanced mesh. Every prop is centred on
+Each prop is one mesh with per-face vertex colours, so the game can draw many
+copies as one instanced mesh. Faces painted a timber colour go in a second
+material, so the game can give them wood grain. A second set of texture
+coordinates says what each face is made of (paint, steel, iron or glass),
+and soft shading in the corners is baked into the vertex colours. Every prop is centred on
 its bounding box and sized exactly like the collision box the game already
 uses for it, so a model can replace a plain box without moving anything.
 Axes here: x = width, y = depth, z = height. "Front" is +x for the rack.
@@ -17,6 +20,7 @@ import sys
 import bpy
 import bmesh
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web', 'assets', 'models')
 
@@ -26,6 +30,41 @@ def srgb(h):
     return [((h >> s) & 255) / 255 for s in (16, 8, 0)] + [1.0]
 
 
+def is_wood(h):
+    """Is this a timber colour? (web/src/build.js uses the same rule.)"""
+    r, g, b = ((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255
+    hi, lo = max(r, g, b), min(r, g, b)
+    if hi == lo or r != hi or b != lo:
+        return False
+    hue, sat, light = 60 * (g - b) / (hi - lo), (hi - lo) / hi, (hi + lo) / 2
+    return 21 <= hue <= 41 and 0.26 <= sat <= 0.66 and light < 0.66
+
+
+# What a face is made of: its column in the little lookup picture in web/src/props.js.
+PAINT, STEEL, DARK_IRON, GLASSY = 0, 1, 2, 3
+
+
+def made_of(h, metal):
+    r, g, b = ((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255
+    hi, lo = max(r, g, b), min(r, g, b)
+    sat = (hi - lo) / hi if hi else 0
+    if h in (0x2a4450, 0x3a4a56, 0x7fa6b4):
+        return GLASSY
+    if h == 0xb8c0c4 or (metal >= 0.25 and sat < 0.22 and 0.42 < hi < 0.86):
+        return STEEL
+    if metal >= 0.25 and sat < 0.3 and hi <= 0.42:
+        return DARK_IRON
+    return PAINT
+
+
+def rounder(r, segs):
+    """Enough sides to look round close up. Few-sided shapes (4 to 8) are meant to be that way."""
+    return segs if segs < 10 else max(segs, 28 if r > 0.5 else 22 if r > 0.12 else 14)
+
+
+SOFT_FROM = 0.09     # boxes thinner than this keep hard edges (nobody would see them, and they cost triangles)
+
+
 class Prop:
     """Collects bevelled boxes and cylinders into one mesh with vertex colours."""
 
@@ -33,10 +72,13 @@ class Prop:
         self.name = name
         self.bm = bmesh.new()
         self.col = self.bm.loops.layers.color.new('Color')
+        self.tag = self.bm.faces.layers.int.new('paint')
 
     def _paint(self, faces, color):
         c = srgb(color)
         for f in faces:
+            f[self.tag] = color
+            f.smooth = True
             for loop in f.loops:
                 loop[self.col] = c
 
@@ -44,8 +86,10 @@ class Prop:
         tmp = bmesh.new()
         bmesh.ops.create_cube(tmp, size=1.0)
         bmesh.ops.scale(tmp, vec=Vector(size), verts=tmp.verts)
+        if not bevel and min(size) >= SOFT_FROM:
+            bevel = min(0.014, min(size) * 0.12)      # nothing real has a perfectly sharp edge
         if bevel:
-            bmesh.ops.bevel(tmp, geom=tmp.edges, offset=min(bevel, min(size) * 0.45), segments=1, affect='EDGES', profile=0.5)
+            bmesh.ops.bevel(tmp, geom=tmp.edges, offset=min(bevel, min(size) * 0.45), segments=2 if bevel > 0.03 else 1, affect='EDGES', profile=0.5)
         if rot_z:
             bmesh.ops.rotate(tmp, verts=tmp.verts, cent=Vector((0, 0, 0)), matrix=__import__('mathutils').Matrix.Rotation(rot_z, 3, 'Z'))
         bmesh.ops.translate(tmp, vec=Vector(centre), verts=tmp.verts)
@@ -53,6 +97,7 @@ class Prop:
 
     def cyl(self, r, depth, centre, color, axis='Z', segs=12):
         tmp = bmesh.new()
+        segs = rounder(r, segs)
         bmesh.ops.create_cone(tmp, cap_ends=True, segments=segs, radius1=r, radius2=r, depth=depth)
         from mathutils import Matrix
         if axis == 'X':
@@ -78,6 +123,8 @@ class Prop:
         """A cone with its top cut off: r1 at the bottom, r2 at the top. segs=4 gives a square one."""
         from mathutils import Matrix
         tmp = bmesh.new()
+        if segs >= 12:
+            segs = rounder(max(r1, r2), segs)
         bmesh.ops.create_cone(tmp, cap_ends=True, segments=segs, radius1=r1, radius2=r2, depth=depth)
         if spin:
             bmesh.ops.rotate(tmp, verts=tmp.verts, cent=Vector((0, 0, 0)), matrix=Matrix.Rotation(spin, 3, 'Z'))
@@ -87,7 +134,7 @@ class Prop:
     def dome(self, r, centre, color, segs=16, rings=8, squash=1.0):
         """The top half of a sphere, sitting on its flat side."""
         tmp = bmesh.new()
-        bmesh.ops.create_uvsphere(tmp, u_segments=segs, v_segments=rings, radius=r)
+        bmesh.ops.create_uvsphere(tmp, u_segments=rounder(r, segs), v_segments=max(rings, 12), radius=r)
         bmesh.ops.delete(tmp, geom=[v for v in tmp.verts if v.co.z < -1e-4], context='VERTS')
         for v in tmp.verts:
             v.co.z *= squash
@@ -131,10 +178,10 @@ class Prop:
 
     def build(self, rough=0.6, metal=0.3):
         me = bpy.data.meshes.new(self.name)
+        woody = self._finish(metal)
         self.bm.to_mesh(me)
         self.bm.free()
-        for p in me.polygons:
-            p.use_smooth = False
+        me.set_sharp_from_angle(angle=math.radians(36))
         me.color_attributes.active_color_name = 'Color'
         me.color_attributes.render_color_index = me.color_attributes.find('Color')
         obj = bpy.data.objects.new(self.name, me)
@@ -148,7 +195,63 @@ class Prop:
         attr.layer_name = 'Color'
         m.node_tree.links.new(attr.outputs['Color'], bsdf.inputs['Base Color'])
         me.materials.append(m)
+        if woody:
+            w = m.copy()
+            w.name = self.name + 'Wood'
+            me.materials.append(w)
+        mod = obj.modifiers.new('normals', 'WEIGHTED_NORMAL')     # flat faces stay flat, bevels catch the light
+        mod.keep_sharp = True
         return obj
+
+    def _finish(self, metal):
+        """Texture coordinates in metres, what each face is made of, and shading in the corners."""
+        bm = self.bm
+        bm.verts.ensure_lookup_table()
+        bm.normal_update()
+        uv = bm.loops.layers.uv.new('UVMap')
+        kind = bm.loops.layers.uv.new('Kind')
+        tree = BVHTree.FromBMesh(bm)
+        low = min(v.co.z for v in bm.verts)
+        big = max((v.co - bm.verts[0].co).length for v in bm.verts) if len(bm.verts) else 1
+        reach = min(1.1, max(0.25, big * 0.35))
+        rays = []
+        for i in range(20):                                       # evenly spread over a hemisphere
+            t = (i + 0.5) / 20
+            r, a = math.sqrt(t), i * 2.399963
+            rays.append((r * math.cos(a), r * math.sin(a), math.sqrt(1 - t)))
+        woody = False
+        for f in bm.faces:
+            n = f.normal
+            wood = is_wood(f[self.tag])
+            woody |= wood
+            f.material_index = 1 if wood else 0
+            k = (made_of(f[self.tag], metal) + 0.5) / 4
+            ax = max(range(3), key=lambda i: abs(n[i]))
+            mid = f.calc_center_median()
+            u = n.orthogonal().normalized()
+            v = n.cross(u)
+            span = [max(l.vert.co[i] for l in f.loops) - min(l.vert.co[i] for l in f.loops) for i in range(3)]
+            for l in f.loops:
+                c = l.vert.co
+                a, b = ((c.y, c.z), (c.x, c.z), (c.x, c.y))[ax]
+                sa, sb = ((span[1], span[2]), (span[0], span[2]), (span[0], span[1]))[ax]
+                if wood and sa > sb:
+                    a, b = b, a                                   # grain runs the long way
+                l[uv].uv = (a, b)
+                l[kind].uv = (k, 0.5)
+                at = c + (mid - c) * min(0.25, 0.02 / max((mid - c).length, 1e-4)) + n * 0.004
+                open_ = 0.0
+                for x, y, z in rays:
+                    d = u * x + v * y + n * z
+                    hit = tree.ray_cast(at, d, reach)[3]
+                    if d.z < 0 and low > -0.2:                    # the ground gets in the way too
+                        g = (at.z - low) / -d.z
+                        hit = g if hit is None else min(hit, g)
+                    open_ += 1.0 if hit is None or hit > reach else hit / reach
+                shade = 0.58 + 0.42 * open_ / len(rays)
+                col = l[self.col]
+                l[self.col] = (col[0] * shade, col[1] * shade, col[2] * shade, 1.0)
+        return woody
 
 
 def rack():
@@ -1697,7 +1800,7 @@ def export(objs, filename):
         o.select_set(True)
     os.makedirs(OUT, exist_ok=True)
     path = os.path.abspath(os.path.join(OUT, filename))
-    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, export_texcoords=False, use_selection=True,
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, export_texcoords=True, export_apply=True, use_selection=True,
                               export_vertex_color='ACTIVE', export_normals=True)
     print('wrote', path, os.path.getsize(path), 'bytes')
 

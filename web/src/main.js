@@ -6,7 +6,7 @@ import * as ui from './ui.js';
 import { Player } from './player.js';
 import { LESSONS } from './lessons.js';
 import { keystoneMesh } from './build.js';
-import { LOW, quality } from './look.js';
+import { LOW, quality, texturesReady } from './look.js';
 import { createRenderer, frameStats } from './renderer.js';
 import * as perf from './perf.js';
 import * as audio from './audio.js';
@@ -21,6 +21,13 @@ import * as workshop from './worlds/workshop.js';
 import * as terminal from './worlds/terminal.js';
 
 const WORLDS = { hub, observatory, caverns, bazaar, backrooms, measures, departments, workshop, terminal };
+// The level select's list, in book order. Add each new world here. Every level can be
+// played on its own: none of them needs a keystone from an earlier one.
+const LEVELS = [
+  ['hub', 1, 'The Old Data Centre'], ['observatory', 2, 'The Observatory'], ['caverns', 3, 'Cable Caverns'],
+  ['bazaar', 4, 'The -ilities Bazaar'], ['backrooms', 5, 'The Back Rooms'], ['measures', 6, 'The Measures Floor'],
+  ['departments', 7, 'The Departments'], ['workshop', 8, 'The Workshop'], ['terminal', 9, 'The Ferry Terminal'],
+];
 const SAVE_KEY = 'softarch-keystone-v1';
 
 // ── Saved progress ──
@@ -46,6 +53,7 @@ const view = await createRenderer();
 const renderer = view.renderer;
 // Pixel density adapts to the phone: start sharp, get softer if frames run slow.
 const MAX_PR = Math.min(devicePixelRatio, LOW ? 1 : 2);
+const HOLD = new URLSearchParams(location.search).get('fx') === 'high';   // ?fx=high never drops quality (for screenshots)
 let pixelRatio = MAX_PR;
 let perfT = 0, perfN = 0, calm = 0, warm = 1;   // see adapt() below
 renderer.setPixelRatio(pixelRatio);
@@ -111,8 +119,8 @@ function prepare() {
   preparing = true;
   fade.classList.add('on');
   const done = () => { preparing = false; fade.classList.remove('on'); };
-  Promise.resolve(renderer.compileAsync?.(scene, camera)).catch(() => {}).then(done);
-  setTimeout(done, 4000);   // never hold the game for long, even if compiling stalls
+  texturesReady().then(() => renderer.compileAsync?.(scene, camera)).catch(() => {}).then(done);
+  setTimeout(done, 6000);   // never hold the game for long, even if compiling stalls
 }
 
 // Put a keystone in the world for the player to walk into.
@@ -159,6 +167,7 @@ let camDist = 8;
 // Adaptive resolution, a bit like autoscaling: watch the average frame time
 // and step the pixel density down when it's slow, back up when it's easy.
 function adapt(raw) {
+  if (HOLD) return;
   if (raw > 0.5) return;            // back from a hidden tab: not a real frame
   perfT += raw; perfN++;
   if (perfT < 2) return;
@@ -269,7 +278,7 @@ function frame() {
 }
 
 // ── Title screen ──
-document.getElementById('btn-play').onclick = () => {
+function play() {
   document.getElementById('title').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   playing = true;
@@ -278,7 +287,26 @@ document.getElementById('btn-play').onclick = () => {
   audio.chime();   // so you know straight away that sound is on
   document.body.classList.remove('on-title');
   if (!state.flags.metGilly) world.greet?.();
-};
+}
+document.getElementById('btn-play').onclick = play;
+
+// ── Level select ──
+async function levels() {
+  // Not while someone is talking, or while a level has borrowed the camera to show something.
+  if (ui.isBusy() || view3.on || document.body.classList.contains('filming')) return;
+  const id = await ui.pickLevel(LEVELS.map(([w, n, name]) => {
+    const keys = Object.keys(LESSONS).filter((k) => LESSONS[k].chapter.startsWith(`Chapter ${n} `));
+    return { id: w, chapter: w === 'hub' ? 'Prologue · Chapter 1' : `Chapter ${n}`, name, got: keys.filter((k) => state.keystones.has(k)).length, of: keys.length };
+  }), worldName);
+  if (!id) return;
+  audio.unlock();   // iPhones only allow sound to start during the tap itself
+  while (!world || preparing) await new Promise((r) => setTimeout(r, 50));   // let the level behind finish loading first
+  if (id !== worldName) goto(id);
+  if (!playing) play();
+  else if (id === 'hub' && !state.flags.metGilly) world.greet?.();
+}
+document.getElementById('btn-levels').onclick = levels;
+document.getElementById('where').onclick = levels;
 document.getElementById('btn-reset').onclick = () => {
   try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
   location.reload();
@@ -289,6 +317,7 @@ const showSound = () => { soundBtn.textContent = `Sound ${state.flags.mute ? 'of
 soundBtn.onclick = () => { state.flags.mute = !state.flags.mute; save(); showSound(); if (!state.flags.mute) { audio.unlock(); audio.chime(); } };
 showSound();
 
+await texturesReady();   // floors and skies are painted from these when a world is built
 goto(state.flags.lastWorld && WORLDS[state.flags.lastWorld] ? state.flags.lastWorld : 'hub');
 requestAnimationFrame(frame);
 

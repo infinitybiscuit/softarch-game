@@ -36,6 +36,7 @@ export function where(title, sub) {
   $('where').innerHTML = '';
   $('where').append(title);
   if (sub) { const s = document.createElement('small'); s.textContent = sub; $('where').append(s); }
+  const go = document.createElement('span'); go.className = 'go'; go.textContent = 'Levels'; $('where').append(go);
   $('where').classList.remove('hidden');
 }
 
@@ -133,6 +134,42 @@ export function lessonCard(l) {
     $('card-ok').onclick = close;
     addEventListener('keydown', onKey);
     setTimeout(() => $('card-ok').focus(), 50);
+  });
+}
+
+// ── Level select ──
+// levels: [{ id, chapter, name, got, of }]. Resolves with the chosen id, or null if it was closed.
+export function pickLevel(levels, here) {
+  setBusy(true);
+  const list = $('levels-list');
+  list.innerHTML = '';
+  return new Promise((resolve) => {
+    const finish = (id) => {
+      $('levels').classList.add('hidden');
+      removeEventListener('keydown', onKey);
+      $('levels-close').onclick = null;
+      document.activeElement?.blur();        // or Space would press the button again instead of jumping
+      letGo = setTimeout(() => setBusy(false), 50);
+      resolve(id);
+    };
+    const onKey = (e) => { if (e.code === 'Escape') finish(null); };
+    for (const l of levels) {
+      const b = document.createElement('button');
+      const ch = document.createElement('small'), name = document.createElement('b'), got = document.createElement('span');
+      ch.textContent = l.id === here ? `${l.chapter} · you're here` : l.chapter;
+      name.textContent = l.name;
+      got.textContent = `◆ ${l.got} of ${l.of}`;
+      got.setAttribute('aria-label', `${l.got} of ${l.of} keystones`);
+      got.className = `got${l.got === l.of ? ' all' : ''}`;
+      b.className = l.id === here ? 'here' : '';
+      b.append(ch, name, got);
+      b.onclick = () => finish(l.id);
+      list.append(b);
+    }
+    $('levels-close').onclick = () => finish(null);
+    addEventListener('keydown', onKey);
+    $('levels').classList.remove('hidden');
+    list.querySelector('.here')?.scrollIntoView({ block: 'nearest' });
   });
 }
 
